@@ -18,7 +18,9 @@
     "preview:app": "node scripts/run-electron.mjs scripts/preview-app.ts",
     "db:set-phone": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/set-phone.cjs",
     "release": "npm run build && electron-builder --win --publish always",
-    "hsn:fix": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/hsn-fix.cjs"
+    "hsn:fix": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/hsn-fix.cjs",
+    "compare": "node scripts/run-electron.mjs scripts/legacy/compare-month.ts",
+    "import:missing": "node scripts/run-electron.mjs scripts/import-missing.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

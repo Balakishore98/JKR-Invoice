@@ -96,13 +96,20 @@ export function parseInvoiceSheet(grid: Grid): ParsedInvoice | null {
   // --- Date ---
   // Older sheets put the label and value in one cell ("Date :  01 . 06 . 2018")
   // while newer ones split them, so try the label cell itself before scanning
-  // to the right. Rows carrying "P.O." / "D.C." are skipped: those have their
-  // own "Date :" label that would otherwise win the row-major scan.
+  // to the right.
+  //
+  // The buyer's P.O. row and our D.C. row each carry their own "Date :" label,
+  // so they must be skipped or one of them wins the row-major scan. The test is
+  // anchored to those exact labels ("Your P...", "Our D...", "D.C. No") rather
+  // than a loose "P.O." pattern: a looser test matched the "PO" inside
+  // "OPP. TRAFFIC POLICE STATION" in a customer's address and silently dropped
+  // invoice #6173.
+  const PO_DC_LABEL = /\bYour\s+P|\bOur\s+D|\bD\s*\.?\s*C\s*\.?\s*No\b/i
   let invoiceDate: string | null = null
   for (let row = 1; row <= Math.min(30, grid.length) && !invoiceDate; row++) {
     const cols = grid[row - 1]?.length ?? 0
     const rowText = Array.from({ length: cols }, (_, i) => text(cell(grid, row, i + 1))).join(' ')
-    if (/P\.?\s*O\.?|D\.?\s*C\.?\s*No/i.test(rowText)) continue
+    if (PO_DC_LABEL.test(rowText)) continue
 
     for (let col = 1; col <= cols && !invoiceDate; col++) {
       const raw = text(cell(grid, row, col))
