@@ -64,20 +64,31 @@ async function main(): Promise<void> {
   const outDir = path.join(process.cwd(), 'data')
   fs.mkdirSync(outDir, { recursive: true })
 
+  // A preview file that is currently open in a viewer is locked on Windows.
+  // That should warn, not abort the whole preview.
+  const writeOrWarn = (file: string, data: Buffer): void => {
+    try {
+      fs.writeFileSync(file, data)
+      console.log('wrote', file)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') {
+        console.warn(`could not write ${file} — close it if it is open in a viewer`)
+      } else {
+        throw error
+      }
+    }
+  }
+
   const image = await win.webContents.capturePage()
-  const pngPath = path.join(outDir, 'preview-invoice.png')
-  fs.writeFileSync(pngPath, image.toPNG())
+  writeOrWarn(path.join(outDir, 'preview-invoice.png'), image.toPNG())
 
   const pdf = await win.webContents.printToPDF({
     printBackground: true,
     pageSize: 'A4',
     margins: { marginType: 'none' }
   })
-  const pdfPath = path.join(outDir, 'preview-invoice.pdf')
-  fs.writeFileSync(pdfPath, pdf)
-
-  console.log('wrote', pngPath)
-  console.log('wrote', pdfPath)
+  writeOrWarn(path.join(outDir, 'preview-invoice.pdf'), pdf)
   console.log('logo embedded:', html.includes('data:image/png;base64,'))
 
   win.destroy()

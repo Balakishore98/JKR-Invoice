@@ -71,7 +71,7 @@ function ensureDefaultCompanySettings(database: Database.Database): void {
       gstin: '33AGCPC0919L1ZR',
       pan: 'AGCPC0919L',
       email: 'jkrchidambaram@gmail.com',
-      phone: '9092354314 / 8667441661',
+      phone: '9092354314 / 9094056287',
       bankName: 'Canara Bank, Chennai SME Ambattur Branch',
       bankAccountNo: '2412201050702',
       bankIfsc: 'CNRB0002412',

@@ -4,6 +4,7 @@ import type { CompanySettings, Customer, LineItem } from '@shared/types'
 import type { InvoiceFormInput } from '@shared/api'
 import { calculateTax } from '@shared/taxCalc'
 import { LineItemsEditor, emptyLineItem } from '../components/LineItemsEditor'
+import { CustomerPicker, type CustomerSelection } from '../components/CustomerPicker'
 import { useToast } from '../components/Toast'
 import { formatCurrency, todayIso } from '../lib/format'
 
@@ -95,29 +96,7 @@ export default function InvoiceEditor(): JSX.Element {
     setForm((prev) => ({ ...prev, ...changes }))
   }
 
-  const selectCustomer = (customerId: string): void => {
-    if (!customerId) {
-      patch({
-        customerId: null,
-        customerName: '',
-        customerAddress: null,
-        customerGstin: null,
-        customerState: null,
-        customerStateCode: null
-      })
-      return
-    }
-    const customer = customers.find((c) => c.id === Number(customerId))
-    if (!customer) return
-    patch({
-      customerId: customer.id,
-      customerName: customer.name,
-      customerAddress: customerAddressText(customer),
-      customerGstin: customer.gstin,
-      customerState: customer.state,
-      customerStateCode: customer.stateCode
-    })
-  }
+  const selectCustomer = (selection: CustomerSelection): void => patch(selection)
 
   const save = async (): Promise<void> => {
     if (!form.customerName.trim()) {
@@ -172,16 +151,21 @@ export default function InvoiceEditor(): JSX.Element {
       <div className="card">
         <p className="card-title">Customer &amp; Invoice Details</p>
         <div className="form-grid">
-          <div className="field">
+          <div className="field full">
             <label>Customer *</label>
-            <select value={form.customerId ?? ''} onChange={(event) => selectCustomer(event.target.value)}>
-              <option value="">- Select customer -</option>
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name}
-                </option>
-              ))}
-            </select>
+            <CustomerPicker
+              customers={customers}
+              value={{
+                customerId: form.customerId,
+                customerName: form.customerName,
+                customerAddress: form.customerAddress,
+                customerGstin: form.customerGstin,
+                customerState: form.customerState,
+                customerStateCode: form.customerStateCode
+              }}
+              onChange={selectCustomer}
+              autoFocus={!isEditing}
+            />
           </div>
           <div className="field">
             <label>Invoice Date</label>

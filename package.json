@@ -15,7 +15,8 @@
     "smoke": "node scripts/run-electron.mjs scripts/smoke-test.ts",
     "db:install": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/install-db.cjs",
     "preview": "node scripts/run-electron.mjs scripts/preview-invoice.ts",
-    "preview:app": "node scripts/run-electron.mjs scripts/preview-app.ts"
+    "preview:app": "node scripts/run-electron.mjs scripts/preview-app.ts",
+    "db:set-phone": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/set-phone.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

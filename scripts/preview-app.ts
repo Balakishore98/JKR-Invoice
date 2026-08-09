@@ -11,7 +11,7 @@ import { app, BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const PAGES = ['dashboard', 'invoices', 'customers', 'reports']
+const PAGES = ['dashboard', 'invoices', 'customers', 'reports', 'invoices/new']
 
 async function main(): Promise<void> {
   const installed = path.join(
@@ -53,8 +53,45 @@ async function main(): Promise<void> {
     await win.loadFile(indexHtml, { hash: `/${page}` })
     // Let the page fetch its data over IPC and paint before capturing.
     await new Promise((resolve) => setTimeout(resolve, 1400))
+
+    // On the invoice form, type into the customer search so the screenshot
+    // shows the picker doing its job rather than an empty field.
+    if (page.endsWith('/new')) {
+      await win.webContents.executeJavaScript(`
+        (() => {
+          const input = document.querySelector('input[role="combobox"]');
+          if (!input) return false;
+          const setter = Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype, 'value'
+          ).set;
+          setter.call(input, 'mad');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+          return true;
+        })()
+      `)
+      await new Promise((resolve) => setTimeout(resolve, 700))
+
+      const searching = await win.webContents.capturePage()
+      const searchFile = path.join(outDir, 'screen-customer-search.png')
+      fs.writeFileSync(searchFile, searching.toPNG())
+      console.log('wrote', searchFile)
+
+      // Press Enter to accept the highlighted match, proving the address,
+      // GSTIN and state actually flow through into the form.
+      await win.webContents.executeJavaScript(`
+        (() => {
+          const input = document.querySelector('input[role="combobox"]');
+          if (!input) return false;
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          return true;
+        })()
+      `)
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    }
+
     const image = await win.webContents.capturePage()
-    const file = path.join(outDir, `screen-${page}.png`)
+    const file = path.join(outDir, `screen-${page.replace(/\//g, '-')}.png`)
     fs.writeFileSync(file, image.toPNG())
     console.log('wrote', file)
   }
