@@ -1,4 +1,5 @@
 import type { CompanySettings, Invoice, LineItem, Quotation, TaxBreakup } from '@shared/types'
+import { getLogoDataUri } from './logo'
 
 function esc(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return ''
@@ -28,11 +29,13 @@ const BASE_STYLES = `
     line-height: 1.5;
   }
   .sheet { max-width: 820px; margin: 0 auto; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1d4ed8; padding-bottom: 16px; margin-bottom: 20px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #7f0606; padding-bottom: 16px; margin-bottom: 20px; }
+  .brand { display: flex; gap: 14px; align-items: flex-start; }
+  .brand img { width: 74px; height: auto; flex-shrink: 0; }
   .company-name { font-size: 22px; font-weight: 700; color: #111827; margin: 0; }
   .company-tagline { font-size: 12px; color: #6b7280; margin: 2px 0 8px; }
   .company-meta { font-size: 12px; color: #374151; }
-  .doc-title { font-size: 24px; font-weight: 700; color: #1d4ed8; text-align: right; margin: 0 0 8px; letter-spacing: 1px; }
+  .doc-title { font-size: 24px; font-weight: 700; color: #7f0606; text-align: right; margin: 0 0 8px; letter-spacing: 1px; }
   .doc-meta { font-size: 12px; text-align: right; }
   .doc-meta table { margin-left: auto; border-collapse: collapse; }
   .doc-meta td { padding: 2px 0 2px 12px; }
@@ -46,7 +49,7 @@ const BASE_STYLES = `
   .ref-row div { flex: 1; }
   .ref-row .label { color: #6b7280; }
   table.items { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-  table.items th { background: #1d4ed8; color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; text-align: left; }
+  table.items th { background: #7f0606; color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; text-align: left; }
   table.items td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; font-size: 12.5px; }
   table.items tr:nth-child(even) td { background: #f8fafc; }
   table.items th.num, table.items td.num { text-align: right; }
@@ -55,13 +58,16 @@ const BASE_STYLES = `
   table.totals td { padding: 5px 4px; font-size: 12.5px; }
   table.totals td.label { color: #4b5563; }
   table.totals td.value { text-align: right; font-variant-numeric: tabular-nums; }
-  table.totals tr.net td { border-top: 2px solid #1d4ed8; font-weight: 700; font-size: 14px; padding-top: 8px; }
-  .words { font-size: 12.5px; margin-bottom: 20px; padding: 10px 14px; background: #f8fafc; border-left: 3px solid #1d4ed8; border-radius: 4px; }
+  table.totals tr.net td { border-top: 2px solid #7f0606; font-weight: 700; font-size: 14px; padding-top: 8px; }
+  .words { font-size: 12.5px; margin-bottom: 20px; padding: 10px 14px; background: #f8fafc; border-left: 3px solid #7f0606; border-radius: 4px; }
   .footer { display: flex; justify-content: space-between; gap: 24px; margin-top: 28px; }
   .bank-box { font-size: 11.5px; color: #374151; }
   .bank-box .party-label { margin-bottom: 6px; }
   .signature { text-align: center; font-size: 12px; }
   .signature .line { margin-top: 48px; border-top: 1px solid #9ca3af; padding-top: 6px; }
+  .terms { font-size: 11px; color: #6b7280; margin-top: 4px; max-width: 320px; }
+  .receiver { font-size: 11.5px; color: #374151; margin-top: 26px; }
+  .receiver .line { margin-top: 26px; border-top: 1px solid #9ca3af; padding-top: 5px; width: 220px; }
   .fine-print { margin-top: 20px; font-size: 10.5px; color: #9ca3af; text-align: center; }
 `
 
@@ -142,9 +148,12 @@ function totalsTable(t: TotalsInput): string {
 }
 
 function companyHeader(settings: CompanySettings, docTitle: string, metaRows: string): string {
+  const logo = getLogoDataUri()
   return `
     <div class="header">
-      <div>
+      <div class="brand">
+        ${logo ? `<img src="${logo}" alt="" />` : ''}
+        <div>
         <p class="company-name">${esc(settings.name)}</p>
         ${settings.tagline ? `<p class="company-tagline">${esc(settings.tagline)}</p>` : ''}
         <div class="company-meta">
@@ -152,6 +161,7 @@ function companyHeader(settings: CompanySettings, docTitle: string, metaRows: st
           ${esc(settings.city)}${settings.pincode ? ' - ' + esc(settings.pincode) : ''}, ${esc(settings.state)}<br/>
           ${settings.gstin ? `GSTIN: ${esc(settings.gstin)} &nbsp; ` : ''}${settings.pan ? `PAN: ${esc(settings.pan)}` : ''}<br/>
           ${settings.phone ? `Ph: ${esc(settings.phone)} &nbsp; ` : ''}${settings.email ? `Email: ${esc(settings.email)}` : ''}
+        </div>
         </div>
       </div>
       <div>
@@ -161,7 +171,7 @@ function companyHeader(settings: CompanySettings, docTitle: string, metaRows: st
     </div>`
 }
 
-function bankAndSignature(settings: CompanySettings): string {
+function bankAndSignature(settings: CompanySettings, showTerms = true): string {
   return `
     <div class="footer">
       <div class="bank-box">
@@ -169,13 +179,18 @@ function bankAndSignature(settings: CompanySettings): string {
         Bank: ${esc(settings.bankName)}<br/>
         A/c No.: ${esc(settings.bankAccountNo)}<br/>
         IFSC: ${esc(settings.bankIfsc)}
+        ${
+          showTerms
+            ? `<p class="terms">We reserve the right to charge overdue interest at the prevailing rate for delayed payments.</p>`
+            : ''
+        }
+        ${showTerms ? `<div class="receiver"><div class="line">Receiver's Signature</div></div>` : ''}
       </div>
       <div class="signature">
         For ${esc(settings.name)}
         <div class="line">Authorised Signatory</div>
       </div>
-    </div>
-    <p class="fine-print">This is a computer-generated document and does not require a physical signature to be valid.</p>`
+    </div>`
 }
 
 export function renderInvoiceHtml(invoice: Invoice, settings: CompanySettings): string {
@@ -234,7 +249,7 @@ export function renderQuotationHtml(quotation: Quotation, settings: CompanySetti
     ${itemsTable(quotation.items)}
     <div class="totals-wrap">${totalsTable(quotation)}</div>
     ${quotation.notes ? `<div class="words"><strong>Notes:</strong> ${esc(quotation.notes).replace(/\n/g, '<br/>')}</div>` : ''}
-    ${bankAndSignature(settings)}
+    ${bankAndSignature(settings, false)}
   </div>
 </body>
 </html>`

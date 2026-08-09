@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
+import { getWindowIconPath } from './services/logo'
 import { getDb, closeDb } from './db/client'
 import { registerAllIpcHandlers } from './ipc'
 import { flushOutbox } from './services/sync'
@@ -14,6 +15,7 @@ function createMainWindow(): void {
     minHeight: 680,
     show: false,
     autoHideMenuBar: true,
+    icon: getWindowIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,

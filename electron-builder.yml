@@ -15,7 +15,14 @@ files:
 asarUnpack:
   - '**/node_modules/better-sqlite3/**'
 
+# The logo is read from disk at runtime and inlined into invoice PDFs, so it
+# ships alongside the app rather than inside the asar archive.
+extraResources:
+  - from: resources/logo.png
+    to: logo.png
+
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch: [x64]

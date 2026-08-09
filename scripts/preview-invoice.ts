@@ -1,0 +1,92 @@
+/**
+ * Renders a real invoice to PNG (and PDF) so the printed layout can be checked
+ * without installing the app.
+ *
+ *   npm run preview            # newest invoice
+ *   npm run preview -- 6193    # a specific invoice number
+ *
+ * Writes data/preview-invoice.png and data/preview-invoice.pdf.
+ */
+import { app, BrowserWindow } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+
+async function main(): Promise<void> {
+  // Prefer the installed app's database so the preview shows real data.
+  const installed = path.join(
+    process.env.APPDATA ?? '',
+    'jkr-billing-software',
+    'jkr-billing.sqlite3'
+  )
+  const dev = path.join(process.cwd(), 'data', 'jkr-billing.sqlite3')
+  process.env.JKR_DB_PATH = fs.existsSync(installed) ? installed : dev
+
+  const { getDb } = await import('../src/main/db/client')
+  const { getInvoice, getInvoiceByNo, listInvoices } = await import(
+    '../src/main/db/repositories/invoicesRepo'
+  )
+  const { getSettings } = await import('../src/main/db/repositories/settingsRepo')
+  const { renderInvoiceHtml } = await import('../src/main/services/documentTemplate')
+
+  const db = getDb()
+  const wanted = process.argv.find((arg) => /^\d{3,}$/.test(arg))
+
+  const invoice = wanted
+    ? getInvoiceByNo(db, Number(wanted))
+    : (() => {
+        const newest = listInvoices(db, { limit: 1 })[0]
+        return newest ? getInvoice(db, newest.id) : null
+      })()
+
+  if (!invoice) {
+    console.log(`No invoice found${wanted ? ` with number ${wanted}` : ''}.`)
+    app.exit(1)
+    return
+  }
+
+  console.log(
+    `Previewing #${invoice.invoiceNo} — ${invoice.customerName} — Rs. ${invoice.netTotal}` +
+      ` (${invoice.items.length} line items)`
+  )
+
+  const html = renderInvoiceHtml(invoice, getSettings(db))
+
+  const win = new BrowserWindow({
+    show: false,
+    width: 900,
+    height: 1280,
+    webPreferences: { sandbox: true, offscreen: true }
+  })
+  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+  // Give the inlined logo a moment to decode before capturing.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+
+  const outDir = path.join(process.cwd(), 'data')
+  fs.mkdirSync(outDir, { recursive: true })
+
+  const image = await win.webContents.capturePage()
+  const pngPath = path.join(outDir, 'preview-invoice.png')
+  fs.writeFileSync(pngPath, image.toPNG())
+
+  const pdf = await win.webContents.printToPDF({
+    printBackground: true,
+    pageSize: 'A4',
+    margins: { marginType: 'none' }
+  })
+  const pdfPath = path.join(outDir, 'preview-invoice.pdf')
+  fs.writeFileSync(pdfPath, pdf)
+
+  console.log('wrote', pngPath)
+  console.log('wrote', pdfPath)
+  console.log('logo embedded:', html.includes('data:image/png;base64,'))
+
+  win.destroy()
+  app.exit(0)
+}
+
+app.whenReady().then(() =>
+  main().catch((error) => {
+    console.error(error)
+    app.exit(1)
+  })
+)

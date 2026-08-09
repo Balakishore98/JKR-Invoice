@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import logoUrl from '@resources/logo.png'
 import { ToastProvider } from './components/Toast'
 import Dashboard from './pages/Dashboard'
 import Customers from './pages/Customers'
@@ -26,8 +27,11 @@ export default function App(): JSX.Element {
       <div className="app">
         <aside className="sidebar">
           <div className="sidebar-brand">
-            <h1>JKR Engineering</h1>
-            <p>Billing System</p>
+            <img src={logoUrl} alt="" />
+            <div>
+              <h1>JKR Engineering</h1>
+              <p>Billing System</p>
+            </div>
           </div>
           <nav>
             {NAV_LINKS.map((link) => (

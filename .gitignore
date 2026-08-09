@@ -2,7 +2,9 @@ node_modules/
 out/
 dist/
 release/
-build/
+
+# NB: build/ is NOT ignored - it is electron-builder's buildResources folder
+# and holds the app icon, which must be committed.
 
 # Local database and migration output - business data, never committed
 data/

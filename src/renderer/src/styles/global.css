@@ -5,9 +5,9 @@
   --border: #e2e8f0;
   --text: #0f172a;
   --text-muted: #64748b;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-soft: #eff6ff;
+  --primary: #7f0606;
+  --primary-hover: #5e0404;
+  --primary-soft: #fdf2f2;
   --success: #059669;
   --success-soft: #ecfdf5;
   --warning: #d97706;
@@ -56,9 +56,23 @@ body {
 }
 
 .sidebar-brand {
-  padding: 0 20px 20px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 20px 18px;
   border-bottom: 1px solid #1e293b;
   margin-bottom: 12px;
+}
+
+/* The mark is dark maroon on a dark sidebar, so it sits on a light chip. */
+.sidebar-brand img {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px;
 }
 
 .sidebar-brand h1 {
@@ -290,7 +304,7 @@ select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+  box-shadow: 0 0 0 3px rgba(127, 6, 6, 0.14);
 }
 
 textarea {

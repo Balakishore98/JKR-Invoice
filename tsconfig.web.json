@@ -16,7 +16,8 @@
     "isolatedModules": true,
     "paths": {
       "@renderer/*": ["./src/renderer/src/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@resources/*": ["./resources/*"]
     }
   },
   "include": ["src/renderer/src/**/*", "src/shared/**/*"]

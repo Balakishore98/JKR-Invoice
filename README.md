@@ -46,6 +46,23 @@ The GST engine lives in `src/shared/taxCalc.ts` deliberately: the renderer's liv
 totals preview and the main process's authoritative calculation import the same
 function, so the number on screen can never drift from the number that is saved.
 
+## Branding
+
+The logo appears in the app sidebar, in the header of every invoice and
+quotation, and as the Windows application icon. Brand colour is `#7F0606`.
+
+The original artwork lives in `brand/`. If it ever changes, drop the new file
+in as `brand/jkr-logo-original.png` and regenerate the derived assets:
+
+```bash
+pip install pillow
+python brand/make-logo-assets.py
+```
+
+That writes `resources/logo.png` (trimmed, transparent — used in the UI and
+inlined into PDFs) and `build/icon.png` (square, padded — electron-builder
+turns it into the Windows icon).
+
 ## Getting started
 
 ```bash
@@ -53,6 +70,16 @@ npm install
 npm run dev          # run the app in development
 npm run build:win    # produce a Windows installer in release/
 ```
+
+### Previewing output without installing
+
+```bash
+npm run preview            # render the newest invoice to data/preview-invoice.png + .pdf
+npm run preview -- 6193    # a specific invoice number
+npm run build && npm run preview:app   # screenshot each app page to data/screen-*.png
+```
+
+Useful for checking the printed layout after changing the document template.
 
 ### Verifying the tax engine
 

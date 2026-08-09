@@ -1,0 +1,71 @@
+/**
+ * Boots the real application window off-screen and captures screenshots of
+ * each page, so the UI can be checked without a display.
+ *
+ *   npm run build && npm run preview:app
+ *
+ * Writes data/screen-<page>.png. Reads the installed database when present so
+ * the screenshots show real data.
+ */
+import { app, BrowserWindow } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const PAGES = ['dashboard', 'invoices', 'customers', 'reports']
+
+async function main(): Promise<void> {
+  const installed = path.join(
+    process.env.APPDATA ?? '',
+    'jkr-billing-software',
+    'jkr-billing.sqlite3'
+  )
+  const dev = path.join(process.cwd(), 'data', 'jkr-billing.sqlite3')
+  process.env.JKR_DB_PATH = fs.existsSync(installed) ? installed : dev
+
+  const { getDb } = await import('../src/main/db/client')
+  const { registerAllIpcHandlers } = await import('../src/main/ipc')
+  registerAllIpcHandlers(getDb())
+
+  const win = new BrowserWindow({
+    show: false,
+    width: 1440,
+    height: 900,
+    webPreferences: {
+      preload: path.join(process.cwd(), 'out', 'preload', 'index.js'),
+      sandbox: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      offscreen: true
+    }
+  })
+
+  const indexHtml = path.join(process.cwd(), 'out', 'renderer', 'index.html')
+  if (!fs.existsSync(indexHtml)) {
+    console.error('Renderer build not found — run `npm run build` first.')
+    app.exit(1)
+    return
+  }
+
+  const outDir = path.join(process.cwd(), 'data')
+  fs.mkdirSync(outDir, { recursive: true })
+
+  for (const page of PAGES) {
+    await win.loadFile(indexHtml, { hash: `/${page}` })
+    // Let the page fetch its data over IPC and paint before capturing.
+    await new Promise((resolve) => setTimeout(resolve, 1400))
+    const image = await win.webContents.capturePage()
+    const file = path.join(outDir, `screen-${page}.png`)
+    fs.writeFileSync(file, image.toPNG())
+    console.log('wrote', file)
+  }
+
+  win.destroy()
+  app.exit(0)
+}
+
+app.whenReady().then(() =>
+  main().catch((error) => {
+    console.error(error)
+    app.exit(1)
+  })
+)
