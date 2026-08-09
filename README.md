@@ -94,6 +94,27 @@ coordinates, because the layout drifts across the eight years of files.
   customer received) and the conflict is listed under `sourceConflicts` in the
   report.
 
+### Loading the imported history into the installed app
+
+The migration writes to the development database (`data/`), while the installed
+application reads from its own user-data folder. To load the history into the
+installed app — or to restore a backup:
+
+```bash
+# Close the app first: a running instance holds the database open.
+npm run db:install -- "data/jkr-billing.sqlite3"
+```
+
+It prints the row counts it installed so you can confirm the copy landed.
+
+The installed database lives at:
+
+```
+%APPDATA%\jkr-billing-software\jkr-billing.sqlite3
+```
+
+Copy that file somewhere safe to take a manual backup.
+
 ## Cloud backup (optional)
 
 1. In the Supabase dashboard open **SQL Editor** and run `supabase/schema.sql`.
