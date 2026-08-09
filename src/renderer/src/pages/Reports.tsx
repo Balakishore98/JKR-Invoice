@@ -1,78 +1,257 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GstSummaryRow, HsnSummaryRow, MonthlySalesRow } from '@shared/types'
+import type { ExportColumn, ExportFormat, InvoiceRegisterRow } from '@shared/api'
 import { useToast } from '../components/Toast'
-import { formatCurrency, monthLabel, todayIso } from '../lib/format'
+import { formatCurrency, formatDate, monthLabel } from '../lib/format'
 
-type Tab = 'sales' | 'gst' | 'hsn'
+type Tab = 'register' | 'monthly' | 'gst' | 'hsn'
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'register', label: 'Invoice Register' },
+  { key: 'monthly', label: 'Monthly Summary' },
+  { key: 'gst', label: 'GST Summary' },
+  { key: 'hsn', label: 'HSN Summary' }
+]
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+]
+
+/** Inclusive first/last day of a month, or of a whole year when month is null. */
+function periodRange(year: number, month: number | null): { from: string; to: string } {
+  if (month === null) {
+    return { from: `${year}-01-01`, to: `${year}-12-31` }
+  }
+  const from = new Date(year, month, 1)
+  const to = new Date(year, month + 1, 0)
+  const iso = (d: Date): string =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return { from: iso(from), to: iso(to) }
+}
 
 export default function Reports(): JSX.Element {
   const { notify } = useToast()
-  const [tab, setTab] = useState<Tab>('sales')
-  const [year, setYear] = useState(new Date().getFullYear())
-  const [sales, setSales] = useState<MonthlySalesRow[]>([])
+  const now = new Date()
+
+  const [tab, setTab] = useState<Tab>('register')
+  const [year, setYear] = useState(now.getFullYear())
+  const [month, setMonth] = useState<number | null>(now.getMonth())
+  const [busy, setBusy] = useState(false)
+
+  const [register, setRegister] = useState<InvoiceRegisterRow[]>([])
+  const [monthly, setMonthly] = useState<MonthlySalesRow[]>([])
   const [gst, setGst] = useState<GstSummaryRow[]>([])
   const [hsn, setHsn] = useState<HsnSummaryRow[]>([])
-  const [fromDate, setFromDate] = useState(`${new Date().getFullYear()}-04-01`)
-  const [toDate, setToDate] = useState(todayIso())
 
-  const loadHsn = useCallback(async () => {
-    setHsn(await window.api.reports.hsnSummary({ fromDate, toDate }))
-  }, [fromDate, toDate])
+  const range = useMemo(() => periodRange(year, month), [year, month])
+
+  const periodLabel = useMemo(
+    () => (month === null ? `${year}` : `${MONTHS[month]} ${year}`),
+    [year, month]
+  )
+
+  const load = useCallback(async () => {
+    const [registerRows, hsnRows, monthlyRows, gstRows] = await Promise.all([
+      window.api.reports.invoiceRegister({ fromDate: range.from, toDate: range.to }),
+      window.api.reports.hsnSummary({ fromDate: range.from, toDate: range.to }),
+      window.api.reports.monthlySales(year),
+      window.api.reports.gstSummary(year)
+    ])
+    setRegister(registerRows)
+    setHsn(hsnRows)
+    setMonthly(monthlyRows)
+    setGst(gstRows)
+  }, [range.from, range.to, year])
 
   useEffect(() => {
-    window.api.reports.monthlySales(year).then(setSales)
-    window.api.reports.gstSummary(year).then(setGst)
-  }, [year])
-
-  useEffect(() => {
-    loadHsn()
-  }, [loadHsn])
-
-  const exportCsv = async (): Promise<void> => {
-    const path = await window.api.reports.exportSalesRegisterCsv(year)
-    if (path) notify(`Exported to ${path}`, 'success')
-  }
+    load()
+  }, [load])
 
   const years: number[] = []
-  for (let y = new Date().getFullYear() + 1; y >= 2017; y--) years.push(y)
+  for (let y = now.getFullYear() + 1; y >= 2017; y--) years.push(y)
 
-  const salesTotal = sales.reduce(
-    (acc, row) => ({
-      salesValue: acc.salesValue + row.salesValue,
-      cgst: acc.cgst + row.cgst,
-      sgst: acc.sgst + row.sgst,
-      igst: acc.igst + row.igst,
-      freight: acc.freight + row.freight,
-      netTotal: acc.netTotal + row.netTotal,
-      invoiceCount: acc.invoiceCount + row.invoiceCount
-    }),
-    { salesValue: 0, cgst: 0, sgst: 0, igst: 0, freight: 0, netTotal: 0, invoiceCount: 0 }
-  )
+  // ---- Column definitions, shared by the on-screen table and the exports ----
+
+  const REGISTER_COLUMNS: ExportColumn[] = [
+    { key: 'invoiceNo', label: 'Invoice No.' },
+    { key: 'invoiceDate', label: 'Date' },
+    { key: 'customerName', label: 'Customer' },
+    { key: 'customerGstin', label: 'GSTIN' },
+    { key: 'salesValue', label: 'Sales Value', numeric: true },
+    { key: 'discount', label: 'Discount', numeric: true },
+    { key: 'freight', label: 'Freight', numeric: true },
+    { key: 'taxableValue', label: 'Taxable Value', numeric: true },
+    { key: 'cgst', label: 'CGST', numeric: true },
+    { key: 'sgst', label: 'SGST', numeric: true },
+    { key: 'igst', label: 'IGST', numeric: true },
+    { key: 'netTotal', label: 'Net Amount', numeric: true }
+  ]
+
+  const MONTHLY_COLUMNS: ExportColumn[] = [
+    { key: 'month', label: 'Month' },
+    { key: 'invoiceCount', label: 'Invoices', numeric: true },
+    { key: 'salesValue', label: 'Sales Value', numeric: true },
+    { key: 'freight', label: 'Freight', numeric: true },
+    { key: 'cgst', label: 'CGST', numeric: true },
+    { key: 'sgst', label: 'SGST', numeric: true },
+    { key: 'igst', label: 'IGST', numeric: true },
+    { key: 'netTotal', label: 'Net Amount', numeric: true }
+  ]
+
+  const GST_COLUMNS: ExportColumn[] = [
+    { key: 'month', label: 'Month' },
+    { key: 'taxableValue', label: 'Taxable Value', numeric: true },
+    { key: 'cgst', label: 'CGST', numeric: true },
+    { key: 'sgst', label: 'SGST', numeric: true },
+    { key: 'igst', label: 'IGST', numeric: true },
+    { key: 'totalTax', label: 'Total Tax', numeric: true },
+    { key: 'total', label: 'Invoice Total', numeric: true }
+  ]
+
+  const HSN_COLUMNS: ExportColumn[] = [
+    { key: 'hsnCode', label: 'HSN Code' },
+    { key: 'description', label: 'Sample Description' },
+    { key: 'qty', label: 'Qty', numeric: true },
+    { key: 'taxableValue', label: 'Taxable Value', numeric: true },
+    { key: 'cgst', label: 'CGST', numeric: true },
+    { key: 'sgst', label: 'SGST', numeric: true },
+    { key: 'igst', label: 'IGST', numeric: true }
+  ]
+
+  const gstRowsWithTotal = gst.map((row) => ({ ...row, totalTax: row.cgst + row.sgst + row.igst }))
+
+  const current = {
+    register: {
+      title: 'Invoice Register',
+      subtitle: periodLabel,
+      columns: REGISTER_COLUMNS,
+      rows: register as unknown as Record<string, unknown>[],
+      totalKeys: ['salesValue', 'discount', 'freight', 'taxableValue', 'cgst', 'sgst', 'igst', 'netTotal'],
+      fileName: `Invoice-Register-${periodLabel.replace(/\s+/g, '-')}`
+    },
+    monthly: {
+      title: 'Monthly Sales Summary',
+      subtitle: String(year),
+      columns: MONTHLY_COLUMNS,
+      rows: monthly.map((row) => ({ ...row, month: monthLabel(row.month) })) as unknown as Record<
+        string,
+        unknown
+      >[],
+      totalKeys: ['invoiceCount', 'salesValue', 'freight', 'cgst', 'sgst', 'igst', 'netTotal'],
+      fileName: `Monthly-Sales-${year}`
+    },
+    gst: {
+      title: 'GST Summary',
+      subtitle: `${year} — for GSTR filing`,
+      columns: GST_COLUMNS,
+      rows: gstRowsWithTotal.map((row) => ({
+        ...row,
+        month: monthLabel(row.month)
+      })) as unknown as Record<string, unknown>[],
+      totalKeys: ['taxableValue', 'cgst', 'sgst', 'igst', 'totalTax', 'total'],
+      fileName: `GST-Summary-${year}`
+    },
+    hsn: {
+      title: 'HSN-wise Summary',
+      subtitle: periodLabel,
+      columns: HSN_COLUMNS,
+      rows: hsn as unknown as Record<string, unknown>[],
+      totalKeys: ['qty', 'taxableValue', 'cgst', 'sgst', 'igst'],
+      fileName: `HSN-Summary-${periodLabel.replace(/\s+/g, '-')}`
+    }
+  }[tab]
+
+  const doExport = async (format: ExportFormat): Promise<void> => {
+    if (current.rows.length === 0) {
+      notify('Nothing to export for this period.', 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const path = await window.api.reports.export({
+        request: {
+          title: current.title,
+          subtitle: current.subtitle,
+          columns: current.columns,
+          rows: current.rows,
+          totalKeys: current.totalKeys
+        },
+        format,
+        suggestedName: current.fileName
+      })
+      if (path) notify(`Exported to ${path}`, 'success')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Export failed.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const total = (key: string): number =>
+    current.rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0)
+
+  const usesPeriod = tab === 'register' || tab === 'hsn'
 
   return (
     <>
       <div className="page-header">
         <div>
           <h2>Reports</h2>
-          <p>Sales register, GST summary and HSN-wise breakdown</p>
+          <p>
+            {current.title} — {current.subtitle} · {current.rows.length} rows
+          </p>
         </div>
         <div className="page-actions">
-          {tab === 'sales' && <button onClick={exportCsv}>Export CSV</button>}
+          <button disabled={busy} onClick={() => doExport('csv')}>
+            Export CSV
+          </button>
+          <button disabled={busy} onClick={() => doExport('xlsx')}>
+            Export Excel
+          </button>
+          <button disabled={busy} onClick={() => doExport('pdf')}>
+            Export PDF
+          </button>
         </div>
       </div>
 
       <div className="toolbar">
-        <button className={tab === 'sales' ? 'primary' : ''} onClick={() => setTab('sales')}>
-          Sales Register
-        </button>
-        <button className={tab === 'gst' ? 'primary' : ''} onClick={() => setTab('gst')}>
-          GST Summary
-        </button>
-        <button className={tab === 'hsn' ? 'primary' : ''} onClick={() => setTab('hsn')}>
-          HSN Summary
-        </button>
+        {TABS.map((entry) => (
+          <button
+            key={entry.key}
+            className={tab === entry.key ? 'primary' : ''}
+            onClick={() => setTab(entry.key)}
+          >
+            {entry.label}
+          </button>
+        ))}
 
-        {tab !== 'hsn' && (
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+          {usesPeriod && (
+            <select
+              value={month === null ? 'all' : month}
+              onChange={(event) =>
+                setMonth(event.target.value === 'all' ? null : Number(event.target.value))
+              }
+            >
+              <option value="all">Whole year</option>
+              {MONTHS.map((name, index) => (
+                <option key={name} value={index}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
           <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
             {years.map((y) => (
               <option key={y} value={y}>
@@ -80,146 +259,63 @@ export default function Reports(): JSX.Element {
               </option>
             ))}
           </select>
-        )}
-
-        {tab === 'hsn' && (
-          <>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-            />
-            <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
-          </>
-        )}
+        </span>
       </div>
 
-      {tab === 'sales' && (
-        <div className="card">
-          <p className="card-title">Monthly Sales Register &mdash; {year}</p>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th className="num">Invoices</th>
-                  <th className="num">Sales Value</th>
-                  <th className="num">CGST</th>
-                  <th className="num">SGST</th>
-                  <th className="num">IGST</th>
-                  <th className="num">Freight</th>
-                  <th className="num">Net Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sales.map((row) => (
-                  <tr key={row.month}>
-                    <td>{monthLabel(row.month)}</td>
-                    <td className="num">{row.invoiceCount}</td>
-                    <td className="num">{formatCurrency(row.salesValue)}</td>
-                    <td className="num">{formatCurrency(row.cgst)}</td>
-                    <td className="num">{formatCurrency(row.sgst)}</td>
-                    <td className="num">{formatCurrency(row.igst)}</td>
-                    <td className="num">{formatCurrency(row.freight)}</td>
-                    <td className="num">
-                      <strong>{formatCurrency(row.netTotal)}</strong>
-                    </td>
-                  </tr>
+      <div className="card">
+        <p className="card-title">
+          {current.title} — {current.subtitle}
+        </p>
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                {current.columns.map((column) => (
+                  <th key={column.key} className={column.numeric ? 'num' : ''}>
+                    {column.label}
+                  </th>
                 ))}
-              </tbody>
-              {sales.length > 0 && (
-                <tfoot>
-                  <tr>
-                    <th>Grand Total</th>
-                    <th className="num">{salesTotal.invoiceCount}</th>
-                    <th className="num">{formatCurrency(salesTotal.salesValue)}</th>
-                    <th className="num">{formatCurrency(salesTotal.cgst)}</th>
-                    <th className="num">{formatCurrency(salesTotal.sgst)}</th>
-                    <th className="num">{formatCurrency(salesTotal.igst)}</th>
-                    <th className="num">{formatCurrency(salesTotal.freight)}</th>
-                    <th className="num">{formatCurrency(salesTotal.netTotal)}</th>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-            {sales.length === 0 && <div className="empty">No invoices found for {year}.</div>}
-          </div>
-        </div>
-      )}
-
-      {tab === 'gst' && (
-        <div className="card">
-          <p className="card-title">GST Summary &mdash; {year} (for GSTR filing)</p>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th className="num">Taxable Value</th>
-                  <th className="num">CGST</th>
-                  <th className="num">SGST</th>
-                  <th className="num">IGST</th>
-                  <th className="num">Total Tax</th>
-                  <th className="num">Invoice Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {current.rows.map((row, index) => (
+                <tr key={index}>
+                  {current.columns.map((column) => {
+                    const value = row[column.key]
+                    return (
+                      <td key={column.key} className={column.numeric ? 'num' : ''}>
+                        {column.numeric
+                          ? formatCurrency(Number(value) || 0)
+                          : column.key === 'invoiceDate'
+                            ? formatDate(String(value))
+                            : (value as string) || '-'}
+                      </td>
+                    )
+                  })}
                 </tr>
-              </thead>
-              <tbody>
-                {gst.map((row) => (
-                  <tr key={row.month}>
-                    <td>{monthLabel(row.month)}</td>
-                    <td className="num">{formatCurrency(row.taxableValue)}</td>
-                    <td className="num">{formatCurrency(row.cgst)}</td>
-                    <td className="num">{formatCurrency(row.sgst)}</td>
-                    <td className="num">{formatCurrency(row.igst)}</td>
-                    <td className="num">
-                      <strong>{formatCurrency(row.cgst + row.sgst + row.igst)}</strong>
-                    </td>
-                    <td className="num">{formatCurrency(row.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {gst.length === 0 && <div className="empty">No invoices found for {year}.</div>}
-          </div>
-        </div>
-      )}
-
-      {tab === 'hsn' && (
-        <div className="card">
-          <p className="card-title">HSN-wise Summary</p>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
+              ))}
+            </tbody>
+            {current.rows.length > 0 && (
+              <tfoot>
                 <tr>
-                  <th>HSN Code</th>
-                  <th>Sample Description</th>
-                  <th className="num">Qty</th>
-                  <th className="num">Taxable Value</th>
-                  <th className="num">CGST</th>
-                  <th className="num">SGST</th>
-                  <th className="num">IGST</th>
+                  {current.columns.map((column, index) => (
+                    <th key={column.key} className={column.numeric ? 'num' : ''}>
+                      {index === 0
+                        ? 'TOTAL'
+                        : current.totalKeys.includes(column.key)
+                          ? formatCurrency(total(column.key))
+                          : ''}
+                    </th>
+                  ))}
                 </tr>
-              </thead>
-              <tbody>
-                {hsn.map((row) => (
-                  <tr key={row.hsnCode}>
-                    <td>
-                      <strong>{row.hsnCode}</strong>
-                    </td>
-                    <td className="muted">{row.description}</td>
-                    <td className="num">{row.qty}</td>
-                    <td className="num">{formatCurrency(row.taxableValue)}</td>
-                    <td className="num">{formatCurrency(row.cgst)}</td>
-                    <td className="num">{formatCurrency(row.sgst)}</td>
-                    <td className="num">{formatCurrency(row.igst)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {hsn.length === 0 && <div className="empty">No data in the selected date range.</div>}
-          </div>
+              </tfoot>
+            )}
+          </table>
+          {current.rows.length === 0 && (
+            <div className="empty">No data for {current.subtitle}.</div>
+          )}
         </div>
-      )}
+      </div>
     </>
   )
 }

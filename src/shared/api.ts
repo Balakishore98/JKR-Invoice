@@ -1,4 +1,6 @@
 import type {
+  BrandImageKind,
+  BrandImages,
   CompanySettings,
   Customer,
   CustomerLedgerEntry,
@@ -13,7 +15,8 @@ import type {
   Product,
   ProductInput,
   Quotation,
-  SyncStatus
+  SyncStatus,
+  UpdateStatus
 } from './types'
 
 export interface InvoiceFormInput {
@@ -74,6 +77,8 @@ export interface SettingsUpdateInput {
   quotationPrefix?: string
   gmailAddress?: string | null
   supabaseUrl?: string | null
+  upiId?: string | null
+  showUpiOnInvoice?: boolean
 }
 
 export interface InvoiceFilters {
@@ -99,6 +104,44 @@ export interface OutstandingInvoiceRow {
   status: DocStatus
 }
 
+export type ExportFormat = 'csv' | 'xlsx' | 'pdf'
+
+export interface ExportColumn {
+  key: string
+  label: string
+  numeric?: boolean
+}
+
+export interface ExportPayload {
+  title: string
+  subtitle?: string
+  columns: ExportColumn[]
+  rows: Record<string, unknown>[]
+  totalKeys?: string[]
+}
+
+export interface ReportExportRequest {
+  request: ExportPayload
+  format: ExportFormat
+  suggestedName: string
+}
+
+export interface InvoiceRegisterRow {
+  invoiceNo: number
+  invoiceDate: string
+  customerName: string
+  customerGstin: string | null
+  freight: number
+  salesValue: number
+  discount: number
+  taxableValue: number
+  cgst: number
+  sgst: number
+  igst: number
+  netTotal: number
+  status: string
+}
+
 export interface EmailInput {
   id: number
   to: string
@@ -116,6 +159,10 @@ export interface JkrApi {
     }): Promise<CompanySettings>
     testGmail(): Promise<ActionResult>
     setSupabaseConfig(input: { url: string; anonKey: string }): Promise<CompanySettings>
+    getImages(): Promise<BrandImages>
+    /** Opens a file picker and stores the chosen image. Returns null if cancelled. */
+    uploadImage(kind: BrandImageKind): Promise<BrandImages | null>
+    removeImage(kind: BrandImageKind): Promise<BrandImages>
   }
   customers: {
     list(search?: string): Promise<Customer[]>
@@ -136,6 +183,7 @@ export interface JkrApi {
     create(input: InvoiceFormInput): Promise<Invoice>
     update(id: number, input: InvoiceFormInput): Promise<Invoice>
     setStatus(id: number, status: DocStatus): Promise<Invoice>
+    delete(id: number): Promise<void>
     savePdf(id: number): Promise<string | null>
     print(id: number): Promise<void>
     email(input: EmailInput): Promise<ActionResult>
@@ -147,6 +195,7 @@ export interface JkrApi {
     update(id: number, input: QuotationFormInput): Promise<Quotation>
     setStatus(id: number, status: DocStatus): Promise<Quotation>
     convertToInvoice(id: number): Promise<Invoice>
+    delete(id: number): Promise<void>
     savePdf(id: number): Promise<string | null>
     print(id: number): Promise<void>
     email(input: EmailInput): Promise<ActionResult>
@@ -158,10 +207,20 @@ export interface JkrApi {
     hsnSummary(input: { fromDate: string; toDate: string }): Promise<HsnSummaryRow[]>
     customerLedger(customerId: number): Promise<CustomerLedgerEntry[]>
     outstanding(): Promise<OutstandingInvoiceRow[]>
-    exportSalesRegisterCsv(year: number): Promise<string | null>
+    invoiceRegister(input: { fromDate: string; toDate: string }): Promise<InvoiceRegisterRow[]>
+    /** Writes the rows currently on screen to a file. Returns null if cancelled. */
+    export(input: ReportExportRequest): Promise<string | null>
   }
   sync: {
     status(): Promise<SyncStatus>
     now(): Promise<{ synced: number; error: string | null }>
+  }
+  updates: {
+    status(): Promise<UpdateStatus>
+    check(): Promise<UpdateStatus>
+    download(): Promise<UpdateStatus>
+    install(): Promise<void>
+    /** Subscribe to progress. Returns an unsubscribe function. */
+    onStatus(callback: (status: UpdateStatus) => void): () => void
   }
 }

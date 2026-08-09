@@ -293,6 +293,20 @@ export function setInvoiceEmailSent(db: Database.Database, id: number): void {
   })()
 }
 
+/**
+ * Permanently removes an invoice and its line items. Items cascade via the
+ * foreign key. The invoice number is deliberately NOT returned to the pool:
+ * reusing a number that may already be on a filed GST return would be worse
+ * than leaving a gap in the sequence.
+ */
+export function deleteInvoice(db: Database.Database, id: number): void {
+  db.transaction(() => {
+    db.prepare('DELETE FROM invoice_items WHERE invoice_id = ?').run(id)
+    db.prepare('DELETE FROM invoices WHERE id = ?').run(id)
+    queueSync(db, 'invoices', id, 'delete', { id })
+  })()
+}
+
 export function maxInvoiceNo(db: Database.Database): number {
   const row = db.prepare('SELECT MAX(invoice_no) as m FROM invoices').get() as { m: number | null }
   return row.m ?? 0

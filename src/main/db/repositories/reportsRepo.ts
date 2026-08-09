@@ -29,6 +29,54 @@ export function monthlySalesRegister(db: Database.Database, year: number): Month
   return rows
 }
 
+export interface InvoiceRegisterRow {
+  invoiceNo: number
+  invoiceDate: string
+  customerName: string
+  customerGstin: string | null
+  freight: number
+  salesValue: number
+  discount: number
+  taxableValue: number
+  cgst: number
+  sgst: number
+  igst: number
+  netTotal: number
+  status: string
+}
+
+/**
+ * Invoice-by-invoice register for a period. This is the layout JKR's Excel
+ * "SALES FOR THE MONTH OF ..." sheets used, so it is what they will check
+ * against and hand to their accountant.
+ */
+export function invoiceRegister(
+  db: Database.Database,
+  fromDate: string,
+  toDate: string
+): InvoiceRegisterRow[] {
+  return db
+    .prepare(
+      `SELECT invoice_no as invoiceNo,
+              invoice_date as invoiceDate,
+              customer_name as customerName,
+              customer_gstin as customerGstin,
+              freight_charges as freight,
+              subtotal as salesValue,
+              discount_amount as discount,
+              taxable_value as taxableValue,
+              cgst_amount as cgst,
+              sgst_amount as sgst,
+              igst_amount as igst,
+              net_total as netTotal,
+              status
+       FROM invoices
+       WHERE ${NOT_CANCELLED} AND invoice_date BETWEEN ? AND ?
+       ORDER BY invoice_no`
+    )
+    .all(fromDate, toDate) as InvoiceRegisterRow[]
+}
+
 export function gstSummary(db: Database.Database, year: number): GstSummaryRow[] {
   const rows = db
     .prepare(

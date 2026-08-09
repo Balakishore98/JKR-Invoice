@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { SCHEMA_SQL } from './schema'
+import { runMigrations } from './migrations'
 
 function isPackagedElectron(): boolean {
   try {
@@ -39,6 +40,9 @@ export function getDb(): Database.Database {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.exec(SCHEMA_SQL)
+  // Bring an already-installed database up to the current shape before any
+  // query runs against it.
+  runMigrations(db)
   ensureDefaultCompanySettings(db)
 
   return db

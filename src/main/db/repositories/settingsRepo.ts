@@ -31,6 +31,20 @@ interface SettingsRow {
   gmail_app_password_enc: Buffer | null
   supabase_url: string | null
   supabase_anon_key_enc: Buffer | null
+  logo_image: Buffer | null
+  signature_image: Buffer | null
+  upi_qr_image: Buffer | null
+  upi_id: string | null
+  show_upi_on_invoice: number
+}
+
+/** Images the user can upload in Settings, stored as BLOBs so they travel with backups. */
+export type BrandImageKind = 'logo' | 'signature' | 'upiQr'
+
+const IMAGE_COLUMN: Record<BrandImageKind, string> = {
+  logo: 'logo_image',
+  signature: 'signature_image',
+  upiQr: 'upi_qr_image'
 }
 
 function toCompanySettings(row: SettingsRow): CompanySettings {
@@ -60,8 +74,35 @@ function toCompanySettings(row: SettingsRow): CompanySettings {
     gmailAddress: row.gmail_address,
     hasGmailAppPassword: !!row.gmail_app_password_enc,
     supabaseUrl: row.supabase_url,
-    hasSupabaseKey: !!row.supabase_anon_key_enc
+    hasSupabaseKey: !!row.supabase_anon_key_enc,
+    upiId: row.upi_id,
+    showUpiOnInvoice: !!row.show_upi_on_invoice,
+    hasLogoImage: !!row.logo_image,
+    hasSignatureImage: !!row.signature_image,
+    hasUpiQrImage: !!row.upi_qr_image
   }
+}
+
+/** Returns the stored image as a data URI, or null when nothing is uploaded. */
+export function getBrandImageDataUri(
+  db: Database.Database,
+  kind: BrandImageKind
+): string | null {
+  const row = db
+    .prepare(`SELECT ${IMAGE_COLUMN[kind]} as img FROM company_settings WHERE id = 1`)
+    .get() as { img: Buffer | null }
+  if (!row.img) return null
+  return `data:image/png;base64,${row.img.toString('base64')}`
+}
+
+export function setBrandImage(
+  db: Database.Database,
+  kind: BrandImageKind,
+  image: Buffer | null
+): void {
+  db.prepare(
+    `UPDATE company_settings SET ${IMAGE_COLUMN[kind]} = ?, updated_at = datetime('now') WHERE id = 1`
+  ).run(image)
 }
 
 export function getSettings(db: Database.Database): CompanySettings {
@@ -90,16 +131,25 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   invoicePrefix: 'invoice_prefix',
   quotationPrefix: 'quotation_prefix',
   gmailAddress: 'gmail_address',
-  supabaseUrl: 'supabase_url'
+  supabaseUrl: 'supabase_url',
+  upiId: 'upi_id',
+  showUpiOnInvoice: 'show_upi_on_invoice'
 }
 
 export function updateSettings(db: Database.Database, input: SettingsUpdateInput): CompanySettings {
   const entries = Object.entries(input).filter(([key]) => key in FIELD_TO_COLUMN)
   if (entries.length > 0) {
-    const setClause = entries.map(([key]) => `${FIELD_TO_COLUMN[key]} = @${key}`).join(', ')
+    const params: Record<string, unknown> = {}
+    const setClause = entries
+      .map(([key, value]) => {
+        // SQLite has no boolean type; the checkbox is stored as 0/1.
+        params[key] = typeof value === 'boolean' ? (value ? 1 : 0) : value
+        return `${FIELD_TO_COLUMN[key]} = @${key}`
+      })
+      .join(', ')
     db.prepare(
       `UPDATE company_settings SET ${setClause}, updated_at = datetime('now') WHERE id = 1`
-    ).run(input)
+    ).run(params)
   }
   return getSettings(db)
 }

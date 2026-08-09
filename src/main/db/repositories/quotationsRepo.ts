@@ -227,3 +227,11 @@ export function markQuotationConverted(
   })
   return tx()
 }
+
+export function deleteQuotation(db: Database.Database, id: number): void {
+  db.transaction(() => {
+    db.prepare('DELETE FROM quotation_items WHERE quotation_id = ?').run(id)
+    db.prepare('DELETE FROM quotations WHERE id = ?').run(id)
+    queueSync(db, 'quotations', id, 'delete', { id })
+  })()
+}

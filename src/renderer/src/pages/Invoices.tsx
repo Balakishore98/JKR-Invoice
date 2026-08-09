@@ -38,6 +38,23 @@ export default function Invoices(): JSX.Element {
     load()
   }
 
+  const remove = async (invoice: Invoice): Promise<void> => {
+    const warning = [
+      `Permanently delete invoice #${invoice.invoiceNo} (${invoice.customerName}, Rs. ${invoice.netTotal})?`,
+      '',
+      'This cannot be undone. If the invoice has already been filed with GST,',
+      'cancel it instead so the number stays on record.'
+    ].join('\n')
+    if (!confirm(warning)) return
+    try {
+      await window.api.invoices.delete(invoice.id)
+      notify(`Invoice #${invoice.invoiceNo} deleted.`, 'success')
+      load()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to delete invoice.', 'error')
+    }
+  }
+
   const savePdf = async (invoice: Invoice): Promise<void> => {
     setBusy(true)
     try {
@@ -177,6 +194,22 @@ export default function Invoices(): JSX.Element {
                           Paid
                         </button>
                       )}
+                      {invoice.status !== 'cancelled' && (
+                        <button
+                          className="small"
+                          onClick={() => changeStatus(invoice, 'cancelled')}
+                          title="Cancel - keeps the invoice number on record"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      <button
+                        className="small danger"
+                        onClick={() => remove(invoice)}
+                        title="Delete permanently"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>

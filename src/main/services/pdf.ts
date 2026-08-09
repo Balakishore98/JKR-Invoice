@@ -19,11 +19,17 @@ async function withHtmlWindow<T>(
   }
 }
 
-export async function renderPdfBuffer(html: string): Promise<Buffer> {
+export interface PdfOptions {
+  /** Wide reports need landscape or the right-hand columns are cut off. */
+  landscape?: boolean
+}
+
+export async function renderPdfBuffer(html: string, options: PdfOptions = {}): Promise<Buffer> {
   return withHtmlWindow(html, false, async (win) => {
     return win.webContents.printToPDF({
       printBackground: true,
       pageSize: 'A4',
+      landscape: options.landscape ?? false,
       margins: { marginType: 'none' }
     })
   })

@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { CompanySettings, SyncStatus } from '@shared/types'
+import type {
+  BrandImageKind,
+  BrandImages,
+  CompanySettings,
+  SyncStatus,
+  UpdateStatus
+} from '@shared/types'
 import type { SettingsUpdateInput } from '@shared/api'
 import { useToast } from '../components/Toast'
 import { formatDate } from '../lib/format'
@@ -12,6 +18,8 @@ export default function Settings(): JSX.Element {
   const [gmailPassword, setGmailPassword] = useState('')
   const [supabaseKey, setSupabaseKey] = useState('')
   const [sync, setSync] = useState<SyncStatus | null>(null)
+  const [images, setImages] = useState<BrandImages>({ logo: null, signature: null, upiQr: null })
+  const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const [busy, setBusy] = useState(false)
 
   const refresh = async (): Promise<void> => {
@@ -36,13 +44,46 @@ export default function Settings(): JSX.Element {
       defaultGstRate: current.defaultGstRate,
       invoicePrefix: current.invoicePrefix,
       quotationPrefix: current.quotationPrefix,
-      supabaseUrl: current.supabaseUrl
+      supabaseUrl: current.supabaseUrl,
+      upiId: current.upiId,
+      showUpiOnInvoice: current.showUpiOnInvoice
     })
     setSync(await window.api.sync.status())
+    setImages(await window.api.settings.getImages())
+  }
+
+  const uploadImage = async (kind: BrandImageKind): Promise<void> => {
+    setBusy(true)
+    try {
+      const next = await window.api.settings.uploadImage(kind)
+      if (next) {
+        setImages(next)
+        notify('Image saved.', 'success')
+        refresh()
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not read that image.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeImage = async (kind: BrandImageKind): Promise<void> => {
+    setBusy(true)
+    try {
+      setImages(await window.api.settings.removeImage(kind))
+      notify('Image removed.', 'success')
+      refresh()
+    } finally {
+      setBusy(false)
+    }
   }
 
   useEffect(() => {
     refresh()
+    window.api.updates.status().then(setUpdate)
+    // Progress arrives by push, so the bar moves during a download.
+    return window.api.updates.onStatus(setUpdate)
   }, [])
 
   const patch = (changes: SettingsUpdateInput): void => setDraft((prev) => ({ ...prev, ...changes }))
@@ -136,6 +177,9 @@ export default function Settings(): JSX.Element {
           <div className="field">
             <label>Company Name</label>
             <input value={draft.name ?? ''} onChange={(e) => patch({ name: e.target.value })} />
+            <span className="muted" style={{ fontSize: 11.5 }}>
+              Also names the app window and the sidebar. Restart to see the window title change.
+            </span>
           </div>
           <div className="field">
             <label>Tagline</label>
@@ -279,6 +323,95 @@ export default function Settings(): JSX.Element {
       </div>
 
       <div className="card">
+        <p className="card-title">Logo, Signature &amp; UPI</p>
+        <p className="muted" style={{ marginTop: -8, fontSize: 12.5 }}>
+          These appear on every invoice and quotation you print or email. Images are stored inside
+          your database, so they are included in backups and need setting up only once.
+        </p>
+
+        <div className="brand-grid">
+          {(
+            [
+              {
+                kind: 'logo' as const,
+                label: 'Company Logo',
+                hint: 'Shown top-left on documents and in the sidebar.',
+                current: images.logo
+              },
+              {
+                kind: 'signature' as const,
+                label: 'Authorised Signature',
+                hint: 'Printed above the signature line. Use a PNG with a transparent background.',
+                current: images.signature
+              },
+              {
+                kind: 'upiQr' as const,
+                label: 'UPI QR Code',
+                hint: 'Printed in the footer so customers can pay by scanning.',
+                current: images.upiQr
+              }
+            ]
+          ).map((entry) => (
+            <div className="brand-slot" key={entry.kind}>
+              <div className="party-label">{entry.label}</div>
+              <div className="brand-preview">
+                {entry.current ? (
+                  <img src={entry.current} alt={entry.label} />
+                ) : (
+                  <span className="muted">Not set</span>
+                )}
+              </div>
+              <p className="muted" style={{ fontSize: 11.5, margin: '2px 0 8px' }}>
+                {entry.hint}
+              </p>
+              <div className="btn-row">
+                <button className="small" disabled={busy} onClick={() => uploadImage(entry.kind)}>
+                  {entry.current ? 'Replace' : 'Upload'}
+                </button>
+                {entry.current && (
+                  <button
+                    className="small danger"
+                    disabled={busy}
+                    onClick={() => removeImage(entry.kind)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="form-grid" style={{ marginTop: 18 }}>
+          <div className="field">
+            <label>UPI ID</label>
+            <input
+              value={draft.upiId ?? ''}
+              onChange={(e) => patch({ upiId: e.target.value })}
+              placeholder="name@bank"
+            />
+          </div>
+          <div className="field">
+            <label>Show UPI on invoices</label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={draft.showUpiOnInvoice ?? true}
+                onChange={(e) => patch({ showUpiOnInvoice: e.target.checked })}
+              />
+              <span>Print the QR code and UPI ID in the invoice footer</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="modal-actions">
+          <button className="primary" onClick={saveCompany} disabled={busy}>
+            Save UPI Settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
         <p className="card-title">Email (Gmail)</p>
         <p className="muted" style={{ marginTop: -8, fontSize: 12.5 }}>
           Generate an App Password at{' '}
@@ -375,6 +508,68 @@ export default function Settings(): JSX.Element {
           <button className="primary" onClick={saveSupabase} disabled={busy || !supabaseKey}>
             Save Backup Settings
           </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <p className="card-title">Software Updates</p>
+        <p className="muted" style={{ marginTop: -8, fontSize: 12.5 }}>
+          Version <strong>{update?.currentVersion ?? '...'}</strong>.
+          {update?.supported
+            ? ' The app checks for a new version shortly after it starts. Nothing installs on its own — you choose when.'
+            : ' Updates apply to the installed app; this copy is running from source.'}
+        </p>
+
+        {update?.message && (
+          <p style={{ fontSize: 13, margin: '4px 0 0' }}>
+            {update.state === 'error' ? (
+              <span style={{ color: 'var(--danger)' }}>{update.message}</span>
+            ) : (
+              update.message
+            )}
+          </p>
+        )}
+
+        {update?.state === 'downloading' && (
+          <div className="progress">
+            <div className="progress-bar" style={{ width: `${update.percent}%` }} />
+            <span className="progress-label">{update.percent}%</span>
+          </div>
+        )}
+
+        <div className="modal-actions">
+          <button
+            disabled={busy || !update?.supported || update?.state === 'checking'}
+            onClick={async () => setUpdate(await window.api.updates.check())}
+          >
+            {update?.state === 'checking' ? 'Checking...' : 'Check for Updates'}
+          </button>
+
+          {update?.state === 'available' && (
+            <button
+              className="primary"
+              onClick={async () => setUpdate(await window.api.updates.download())}
+            >
+              Download {update.availableVersion}
+            </button>
+          )}
+
+          {update?.state === 'downloaded' && (
+            <button
+              className="primary"
+              onClick={() => {
+                if (
+                  confirm(
+                    'The app will close and reinstall itself. Save any invoice you are working on first.'
+                  )
+                ) {
+                  window.api.updates.install()
+                }
+              }}
+            >
+              Restart &amp; Install
+            </button>
+          )}
         </div>
       </div>
     </>

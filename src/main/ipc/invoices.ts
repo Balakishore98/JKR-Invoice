@@ -5,6 +5,7 @@ import type { EmailInput, InvoiceFormInput } from '@shared/api'
 import { IPC } from '@shared/ipcChannels'
 import {
   createInvoice,
+  deleteInvoice,
   getInvoice,
   type InvoiceFilters,
   type InvoiceUpdateData,
@@ -14,7 +15,11 @@ import {
   updateInvoice,
   type NewInvoiceData
 } from '../db/repositories/invoicesRepo'
-import { getSettings, getGmailAppPasswordEnc } from '../db/repositories/settingsRepo'
+import {
+  getBrandImageDataUri,
+  getGmailAppPasswordEnc,
+  getSettings
+} from '../db/repositories/settingsRepo'
 import { calculateTax, round2 } from '../services/taxCalc'
 import { amountToWords } from '../services/numberToWords'
 import { consumeNextInvoiceNo } from '../services/numbering'
@@ -50,8 +55,17 @@ async function getInvoicePdfBuffer(db: Database.Database, id: number): Promise<B
   const invoice = getInvoice(db, id)
   if (!invoice) throw new Error('Invoice not found')
   const settings = getSettings(db)
-  const html = renderInvoiceHtml(invoice, settings)
+  const html = renderInvoiceHtml(invoice, settings, brandImages(db))
   return renderPdfBuffer(html)
+}
+
+/** Brand images live in the database so they travel with backups. */
+function brandImages(db: Database.Database) {
+  return {
+    logo: getBrandImageDataUri(db, 'logo'),
+    signature: getBrandImageDataUri(db, 'signature'),
+    upiQr: getBrandImageDataUri(db, 'upiQr')
+  }
 }
 
 export function registerInvoicesHandlers(db: Database.Database): void {
@@ -118,11 +132,13 @@ export function registerInvoicesHandlers(db: Database.Database): void {
     (_event, { id, status }: { id: number; status: DocStatus }) => setInvoiceStatus(db, id, status)
   )
 
+  ipcMain.handle(IPC.invoicesDelete, (_event, id: number) => deleteInvoice(db, id))
+
   ipcMain.handle(IPC.invoicesPrint, async (_event, id: number) => {
     const invoice = getInvoice(db, id)
     if (!invoice) throw new Error('Invoice not found')
     const settings = getSettings(db)
-    await printDocument(renderInvoiceHtml(invoice, settings))
+    await printDocument(renderInvoiceHtml(invoice, settings, brandImages(db)))
   })
 
   ipcMain.handle(IPC.invoicesSavePdf, async (event, id: number) => {

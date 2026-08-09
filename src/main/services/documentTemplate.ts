@@ -1,4 +1,5 @@
 import type { CompanySettings, Invoice, LineItem, Quotation, TaxBreakup } from '@shared/types'
+import type { BrandImages } from '@shared/types'
 import { getLogoDataUri } from './logo'
 
 function esc(value: string | number | null | undefined): string {
@@ -64,7 +65,12 @@ const BASE_STYLES = `
   .bank-box { font-size: 11.5px; color: #374151; }
   .bank-box .party-label { margin-bottom: 6px; }
   .signature { text-align: center; font-size: 12px; }
-  .signature .line { margin-top: 48px; border-top: 1px solid #9ca3af; padding-top: 6px; }
+  .signature .line { margin-top: 6px; border-top: 1px solid #9ca3af; padding-top: 6px; }
+  .signature img { display: block; height: 56px; margin: 6px auto 0; object-fit: contain; }
+  .signature .spacer { height: 48px; }
+  .upi-box { text-align: center; font-size: 11px; color: #374151; }
+  .upi-box img { display: block; width: 104px; height: 104px; object-fit: contain; margin: 4px auto; }
+  .upi-box .upi-id { font-size: 10.5px; word-break: break-all; max-width: 150px; margin: 0 auto; }
   .terms { font-size: 11px; color: #6b7280; margin-top: 4px; max-width: 320px; }
   .receiver { font-size: 11.5px; color: #374151; margin-top: 26px; }
   .receiver .line { margin-top: 26px; border-top: 1px solid #9ca3af; padding-top: 5px; width: 220px; }
@@ -147,8 +153,14 @@ function totalsTable(t: TotalsInput): string {
   return `<table class="totals">${rows.join('')}</table>`
 }
 
-function companyHeader(settings: CompanySettings, docTitle: string, metaRows: string): string {
-  const logo = getLogoDataUri()
+function companyHeader(
+  settings: CompanySettings,
+  docTitle: string,
+  metaRows: string,
+  uploadedLogo: string | null
+): string {
+  // An uploaded logo wins; otherwise fall back to the one bundled with the app.
+  const logo = uploadedLogo ?? getLogoDataUri()
   return `
     <div class="header">
       <div class="brand">
@@ -171,7 +183,12 @@ function companyHeader(settings: CompanySettings, docTitle: string, metaRows: st
     </div>`
 }
 
-function bankAndSignature(settings: CompanySettings, showTerms = true): string {
+function bankAndSignature(
+  settings: CompanySettings,
+  images: BrandImages,
+  showTerms = true
+): string {
+  const showUpi = settings.showUpiOnInvoice && (images.upiQr || settings.upiId)
   return `
     <div class="footer">
       <div class="bank-box">
@@ -186,14 +203,32 @@ function bankAndSignature(settings: CompanySettings, showTerms = true): string {
         }
         ${showTerms ? `<div class="receiver"><div class="line">Receiver's Signature</div></div>` : ''}
       </div>
+      ${
+        showUpi
+          ? `<div class="upi-box">
+               <div class="party-label">Pay by UPI</div>
+               ${images.upiQr ? `<img src="${images.upiQr}" alt="UPI QR code" />` : ''}
+               ${settings.upiId ? `<div class="upi-id">${esc(settings.upiId)}</div>` : ''}
+             </div>`
+          : ''
+      }
       <div class="signature">
         For ${esc(settings.name)}
+        ${
+          images.signature
+            ? `<img src="${images.signature}" alt="" />`
+            : '<div class="spacer"></div>'
+        }
         <div class="line">Authorised Signatory</div>
       </div>
     </div>`
 }
 
-export function renderInvoiceHtml(invoice: Invoice, settings: CompanySettings): string {
+export function renderInvoiceHtml(
+  invoice: Invoice,
+  settings: CompanySettings,
+  images: BrandImages = { logo: null, signature: null, upiQr: null }
+): string {
   const metaRows = `
     <tr><td class="label">Invoice No.</td><td class="value">${esc(settings.invoicePrefix)}${invoice.invoiceNo}</td></tr>
     <tr><td class="label">Date</td><td class="value">${formatDate(invoice.invoiceDate)}</td></tr>
@@ -207,7 +242,7 @@ export function renderInvoiceHtml(invoice: Invoice, settings: CompanySettings): 
 <head><meta charset="utf-8" /><title>Invoice ${esc(invoice.invoiceNo)}</title><style>${BASE_STYLES}</style></head>
 <body>
   <div class="sheet">
-    ${companyHeader(settings, 'TAX INVOICE', metaRows)}
+    ${companyHeader(settings, 'TAX INVOICE', metaRows, images.logo)}
     <div class="parties">
       <div class="party-box">
         <div class="party-label">Bill To</div>
@@ -219,13 +254,17 @@ export function renderInvoiceHtml(invoice: Invoice, settings: CompanySettings): 
     ${itemsTable(invoice.items)}
     <div class="totals-wrap">${totalsTable(invoice)}</div>
     <div class="words"><strong>Amount in Words:</strong> ${esc(invoice.amountInWords)}</div>
-    ${bankAndSignature(settings)}
+    ${bankAndSignature(settings, images)}
   </div>
 </body>
 </html>`
 }
 
-export function renderQuotationHtml(quotation: Quotation, settings: CompanySettings): string {
+export function renderQuotationHtml(
+  quotation: Quotation,
+  settings: CompanySettings,
+  images: BrandImages = { logo: null, signature: null, upiQr: null }
+): string {
   const metaRows = `
     <tr><td class="label">Quotation No.</td><td class="value">${esc(quotation.quotationNo)}</td></tr>
     <tr><td class="label">Date</td><td class="value">${formatDate(quotation.quotationDate)}</td></tr>
@@ -237,7 +276,7 @@ export function renderQuotationHtml(quotation: Quotation, settings: CompanySetti
 <head><meta charset="utf-8" /><title>Quotation ${esc(quotation.quotationNo)}</title><style>${BASE_STYLES}</style></head>
 <body>
   <div class="sheet">
-    ${companyHeader(settings, 'QUOTATION', metaRows)}
+    ${companyHeader(settings, 'QUOTATION', metaRows, images.logo)}
     <div class="parties">
       <div class="party-box">
         <div class="party-label">To</div>
@@ -249,7 +288,7 @@ export function renderQuotationHtml(quotation: Quotation, settings: CompanySetti
     ${itemsTable(quotation.items)}
     <div class="totals-wrap">${totalsTable(quotation)}</div>
     ${quotation.notes ? `<div class="words"><strong>Notes:</strong> ${esc(quotation.notes).replace(/\n/g, '<br/>')}</div>` : ''}
-    ${bankAndSignature(settings, false)}
+    ${bankAndSignature(settings, images, false)}
   </div>
 </body>
 </html>`

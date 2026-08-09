@@ -1,28 +1,23 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
+import fs from 'node:fs/promises'
 import type Database from 'better-sqlite3'
 import { IPC } from '@shared/ipcChannels'
+import type { ReportExportRequest } from '@shared/api'
 import {
   customerLedger,
   dashboardSummary,
   gstSummary,
   hsnSummary,
+  invoiceRegister,
   monthlySalesRegister,
   outstandingInvoices
 } from '../db/repositories/reportsRepo'
-
-function toCsv(rows: Record<string, unknown>[]): string {
-  if (rows.length === 0) return ''
-  const headers = Object.keys(rows[0])
-  const escapeCell = (value: unknown): string => {
-    const str = value === null || value === undefined ? '' : String(value)
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
-  }
-  const lines = [headers.join(',')]
-  for (const row of rows) {
-    lines.push(headers.map((h) => escapeCell(row[h])).join(','))
-  }
-  return lines.join('\n')
-}
+import {
+  buildExport,
+  EXPORT_EXTENSIONS,
+  EXPORT_FILTER_NAMES,
+  type ExportFormat
+} from '../services/exporters'
 
 export function registerReportsHandlers(db: Database.Database): void {
   ipcMain.handle(IPC.reportsDashboard, () => dashboardSummary(db))
@@ -33,23 +28,39 @@ export function registerReportsHandlers(db: Database.Database): void {
     (_event, { fromDate, toDate }: { fromDate: string; toDate: string }) =>
       hsnSummary(db, fromDate, toDate)
   )
+  ipcMain.handle(
+    IPC.reportsInvoiceRegister,
+    (_event, { fromDate, toDate }: { fromDate: string; toDate: string }) =>
+      invoiceRegister(db, fromDate, toDate)
+  )
   ipcMain.handle(IPC.reportsCustomerLedger, (_event, customerId: number) =>
     customerLedger(db, customerId)
   )
   ipcMain.handle(IPC.reportsOutstanding, () => outstandingInvoices(db))
 
-  ipcMain.handle(IPC.reportsExportSalesRegisterCsv, async (event, year: number) => {
-    const rows = monthlySalesRegister(db, year)
-    const csv = toCsv(rows as unknown as Record<string, unknown>[])
-    const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
-    const { canceled, filePath } = await dialog.showSaveDialog(parent as BrowserWindow, {
-      title: 'Export Sales Register',
-      defaultPath: `Sales-Register-${year}.csv`,
-      filters: [{ name: 'CSV', extensions: ['csv'] }]
-    })
-    if (canceled || !filePath) return null
-    const fs = await import('node:fs/promises')
-    await fs.writeFile(filePath, csv, 'utf-8')
-    return filePath
-  })
+  /**
+   * The renderer already has the rows on screen, so it sends them back to be
+   * written. That keeps what is exported identical to what was reviewed,
+   * rather than re-running a query that could drift from the visible table.
+   */
+  ipcMain.handle(
+    IPC.reportsExport,
+    async (event, { request, format, suggestedName }: ReportExportRequest) => {
+      const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const extension = EXPORT_EXTENSIONS[format as ExportFormat]
+
+      const { canceled, filePath } = await dialog.showSaveDialog(parent as BrowserWindow, {
+        title: `Export ${request.title}`,
+        defaultPath: `${suggestedName}.${extension}`,
+        filters: [
+          { name: EXPORT_FILTER_NAMES[format as ExportFormat], extensions: [extension] }
+        ]
+      })
+      if (canceled || !filePath) return null
+
+      const buffer = await buildExport(request, format as ExportFormat)
+      await fs.writeFile(filePath, buffer)
+      return filePath
+    }
+  )
 }

@@ -4,6 +4,9 @@ export const IPC = {
   settingsSetGmailAppPassword: 'settings:setGmailAppPassword',
   settingsTestGmail: 'settings:testGmail',
   settingsSetSupabaseConfig: 'settings:setSupabaseConfig',
+  settingsGetImages: 'settings:getImages',
+  settingsUploadImage: 'settings:uploadImage',
+  settingsRemoveImage: 'settings:removeImage',
 
   customersList: 'customers:list',
   customersGet: 'customers:get',
@@ -21,6 +24,7 @@ export const IPC = {
   invoicesCreate: 'invoices:create',
   invoicesUpdate: 'invoices:update',
   invoicesSetStatus: 'invoices:setStatus',
+  invoicesDelete: 'invoices:delete',
   invoicesSavePdf: 'invoices:savePdf',
   invoicesPrint: 'invoices:print',
   invoicesEmail: 'invoices:email',
@@ -31,6 +35,7 @@ export const IPC = {
   quotationsUpdate: 'quotations:update',
   quotationsSetStatus: 'quotations:setStatus',
   quotationsConvertToInvoice: 'quotations:convertToInvoice',
+  quotationsDelete: 'quotations:delete',
   quotationsSavePdf: 'quotations:savePdf',
   quotationsPrint: 'quotations:print',
   quotationsEmail: 'quotations:email',
@@ -42,6 +47,13 @@ export const IPC = {
   reportsCustomerLedger: 'reports:customerLedger',
   reportsOutstanding: 'reports:outstanding',
   reportsExportSalesRegisterCsv: 'reports:exportSalesRegisterCsv',
+  reportsExport: 'reports:export',
+  reportsInvoiceRegister: 'reports:invoiceRegister',
+
+  updateStatus: 'update:getStatus',
+  updateCheck: 'update:check',
+  updateDownload: 'update:download',
+  updateInstall: 'update:install',
 
   syncStatus: 'sync:status',
   syncNow: 'sync:now'

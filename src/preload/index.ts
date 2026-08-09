@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '@shared/ipcChannels'
 import type { JkrApi } from '@shared/api'
+import type { UpdateStatus } from '@shared/types'
 
 const api: JkrApi = {
   settings: {
@@ -8,7 +9,10 @@ const api: JkrApi = {
     update: (input) => ipcRenderer.invoke(IPC.settingsUpdate, input),
     setGmailAppPassword: (input) => ipcRenderer.invoke(IPC.settingsSetGmailAppPassword, input),
     testGmail: () => ipcRenderer.invoke(IPC.settingsTestGmail),
-    setSupabaseConfig: (input) => ipcRenderer.invoke(IPC.settingsSetSupabaseConfig, input)
+    setSupabaseConfig: (input) => ipcRenderer.invoke(IPC.settingsSetSupabaseConfig, input),
+    getImages: () => ipcRenderer.invoke(IPC.settingsGetImages),
+    uploadImage: (kind) => ipcRenderer.invoke(IPC.settingsUploadImage, kind),
+    removeImage: (kind) => ipcRenderer.invoke(IPC.settingsRemoveImage, kind)
   },
   customers: {
     list: (search) => ipcRenderer.invoke(IPC.customersList, search),
@@ -29,6 +33,7 @@ const api: JkrApi = {
     create: (input) => ipcRenderer.invoke(IPC.invoicesCreate, input),
     update: (id, input) => ipcRenderer.invoke(IPC.invoicesUpdate, { id, input }),
     setStatus: (id, status) => ipcRenderer.invoke(IPC.invoicesSetStatus, { id, status }),
+    delete: (id) => ipcRenderer.invoke(IPC.invoicesDelete, id),
     savePdf: (id) => ipcRenderer.invoke(IPC.invoicesSavePdf, id),
     print: (id) => ipcRenderer.invoke(IPC.invoicesPrint, id),
     email: (input) => ipcRenderer.invoke(IPC.invoicesEmail, input)
@@ -40,6 +45,7 @@ const api: JkrApi = {
     update: (id, input) => ipcRenderer.invoke(IPC.quotationsUpdate, { id, input }),
     setStatus: (id, status) => ipcRenderer.invoke(IPC.quotationsSetStatus, { id, status }),
     convertToInvoice: (id) => ipcRenderer.invoke(IPC.quotationsConvertToInvoice, id),
+    delete: (id) => ipcRenderer.invoke(IPC.quotationsDelete, id),
     savePdf: (id) => ipcRenderer.invoke(IPC.quotationsSavePdf, id),
     print: (id) => ipcRenderer.invoke(IPC.quotationsPrint, id),
     email: (input) => ipcRenderer.invoke(IPC.quotationsEmail, input)
@@ -51,11 +57,23 @@ const api: JkrApi = {
     hsnSummary: (input) => ipcRenderer.invoke(IPC.reportsHsnSummary, input),
     customerLedger: (customerId) => ipcRenderer.invoke(IPC.reportsCustomerLedger, customerId),
     outstanding: () => ipcRenderer.invoke(IPC.reportsOutstanding),
-    exportSalesRegisterCsv: (year) => ipcRenderer.invoke(IPC.reportsExportSalesRegisterCsv, year)
+    invoiceRegister: (input) => ipcRenderer.invoke(IPC.reportsInvoiceRegister, input),
+    export: (input) => ipcRenderer.invoke(IPC.reportsExport, input)
   },
   sync: {
     status: () => ipcRenderer.invoke(IPC.syncStatus),
     now: () => ipcRenderer.invoke(IPC.syncNow)
+  },
+  updates: {
+    status: () => ipcRenderer.invoke(IPC.updateStatus),
+    check: () => ipcRenderer.invoke(IPC.updateCheck),
+    download: () => ipcRenderer.invoke(IPC.updateDownload),
+    install: () => ipcRenderer.invoke(IPC.updateInstall),
+    onStatus: (callback) => {
+      const listener = (_event: unknown, status: UpdateStatus): void => callback(status)
+      ipcRenderer.on('update:status', listener)
+      return () => ipcRenderer.removeListener('update:status', listener)
+    }
   }
 }
 

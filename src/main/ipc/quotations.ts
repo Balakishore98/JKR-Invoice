@@ -5,6 +5,7 @@ import type { EmailInput, QuotationFormInput } from '@shared/api'
 import { IPC } from '@shared/ipcChannels'
 import {
   createQuotation,
+  deleteQuotation,
   getQuotation,
   listQuotations,
   markQuotationConverted,
@@ -14,7 +15,11 @@ import {
   updateQuotation
 } from '../db/repositories/quotationsRepo'
 import { createInvoice, type NewInvoiceData } from '../db/repositories/invoicesRepo'
-import { getSettings, getGmailAppPasswordEnc } from '../db/repositories/settingsRepo'
+import {
+  getBrandImageDataUri,
+  getGmailAppPasswordEnc,
+  getSettings
+} from '../db/repositories/settingsRepo'
 import { calculateTax, round2 } from '../services/taxCalc'
 import { amountToWords } from '../services/numberToWords'
 import { consumeNextInvoiceNo, consumeNextQuotationNo } from '../services/numbering'
@@ -49,7 +54,16 @@ async function getQuotationPdfBuffer(db: Database.Database, id: number): Promise
   const quotation = getQuotation(db, id)
   if (!quotation) throw new Error('Quotation not found')
   const settings = getSettings(db)
-  return renderPdfBuffer(renderQuotationHtml(quotation, settings))
+  return renderPdfBuffer(renderQuotationHtml(quotation, settings, brandImages(db)))
+}
+
+/** Brand images live in the database so they travel with backups. */
+function brandImages(db: Database.Database) {
+  return {
+    logo: getBrandImageDataUri(db, 'logo'),
+    signature: getBrandImageDataUri(db, 'signature'),
+    upiQr: getBrandImageDataUri(db, 'upiQr')
+  }
 }
 
 export function registerQuotationsHandlers(db: Database.Database): void {
@@ -143,11 +157,13 @@ export function registerQuotationsHandlers(db: Database.Database): void {
     return invoice
   })
 
+  ipcMain.handle(IPC.quotationsDelete, (_event, id: number) => deleteQuotation(db, id))
+
   ipcMain.handle(IPC.quotationsPrint, async (_event, id: number) => {
     const quotation = getQuotation(db, id)
     if (!quotation) throw new Error('Quotation not found')
     const settings = getSettings(db)
-    await printDocument(renderQuotationHtml(quotation, settings))
+    await printDocument(renderQuotationHtml(quotation, settings, brandImages(db)))
   })
 
   ipcMain.handle(IPC.quotationsSavePdf, async (event, id: number) => {

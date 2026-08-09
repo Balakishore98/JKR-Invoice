@@ -34,3 +34,10 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: JKR Billing
+
+# In-app updates read from GitHub Releases. `npm run release` builds and
+# publishes; the installed app then finds the new version by itself.
+publish:
+  provider: github
+  owner: Balakishore98
+  repo: JKR-Invoice

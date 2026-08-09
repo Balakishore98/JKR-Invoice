@@ -11,7 +11,7 @@ import { app, BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const PAGES = ['dashboard', 'invoices', 'customers', 'reports', 'invoices/new']
+const PAGES = ['dashboard', 'invoices', 'reports', 'settings', 'invoices/new']
 
 async function main(): Promise<void> {
   const installed = path.join(

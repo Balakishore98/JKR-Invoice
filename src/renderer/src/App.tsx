@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import logoUrl from '@resources/logo.png'
 import { ToastProvider } from './components/Toast'
@@ -22,14 +23,24 @@ const NAV_LINKS = [
 ]
 
 export default function App(): JSX.Element {
+  // The sidebar shows whatever the company is called in Settings, so renaming
+  // the business renames the app rather than leaving "JKR" hard-coded.
+  const [companyName, setCompanyName] = useState('JKR Engineering')
+  const [uploadedLogo, setUploadedLogo] = useState<string | null>(null)
+
+  useEffect(() => {
+    window.api.settings.get().then((settings) => setCompanyName(settings.name))
+    window.api.settings.getImages().then((images) => setUploadedLogo(images.logo))
+  }, [])
+
   return (
     <ToastProvider>
       <div className="app">
         <aside className="sidebar">
           <div className="sidebar-brand">
-            <img src={logoUrl} alt="" />
+            <img src={uploadedLogo ?? logoUrl} alt="" />
             <div>
-              <h1>JKR Engineering</h1>
+              <h1>{companyName}</h1>
               <p>Billing System</p>
             </div>
           </div>

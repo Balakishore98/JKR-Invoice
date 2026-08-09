@@ -25,6 +25,20 @@ export interface CompanySettings {
   hasGmailAppPassword: boolean
   supabaseUrl: string | null
   hasSupabaseKey: boolean
+  upiId: string | null
+  showUpiOnInvoice: boolean
+  hasLogoImage: boolean
+  hasSignatureImage: boolean
+  hasUpiQrImage: boolean
+}
+
+/** Images the user uploads in Settings and that appear on printed documents. */
+export type BrandImageKind = 'logo' | 'signature' | 'upiQr'
+
+export interface BrandImages {
+  logo: string | null
+  signature: string | null
+  upiQr: string | null
 }
 
 export interface Customer {
@@ -203,6 +217,16 @@ export interface DashboardSummary {
   outstandingCount: number
   revenueByMonth: { month: string; total: number }[]
   topCustomers: { customerName: string; total: number }[]
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+  currentVersion: string
+  availableVersion: string | null
+  percent: number
+  message: string
+  /** False in development, where there is no update feed to talk to. */
+  supported: boolean
 }
 
 export interface SyncStatus {

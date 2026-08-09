@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS company_settings (
   gmail_app_password_enc BLOB,
   supabase_url TEXT,
   supabase_anon_key_enc BLOB,
+  logo_image BLOB,
+  signature_image BLOB,
+  upi_qr_image BLOB,
+  upi_id TEXT,
+  show_upi_on_invoice INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

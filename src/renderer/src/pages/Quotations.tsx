@@ -34,6 +34,19 @@ export default function Quotations(): JSX.Element {
     }
   }
 
+  const remove = async (quotation: Quotation): Promise<void> => {
+    if (!confirm(`Permanently delete quotation ${quotation.quotationNo}? This cannot be undone.`)) {
+      return
+    }
+    try {
+      await window.api.quotations.delete(quotation.id)
+      notify(`Quotation ${quotation.quotationNo} deleted.`, 'success')
+      load()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to delete quotation.', 'error')
+    }
+  }
+
   const savePdf = async (quotation: Quotation): Promise<void> => {
     setBusy(true)
     try {
@@ -149,6 +162,9 @@ export default function Quotations(): JSX.Element {
                           To Invoice
                         </button>
                       )}
+                      <button className="small danger" onClick={() => remove(quotation)}>
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>

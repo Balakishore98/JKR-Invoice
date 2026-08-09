@@ -6,6 +6,7 @@ import { registerInvoicesHandlers } from './invoices'
 import { registerQuotationsHandlers } from './quotations'
 import { registerReportsHandlers } from './reports'
 import { registerSyncHandlers } from './sync'
+import { registerUpdateHandlers } from './updates'
 
 export function registerAllIpcHandlers(db: Database.Database): void {
   registerSettingsHandlers(db)
@@ -15,4 +16,5 @@ export function registerAllIpcHandlers(db: Database.Database): void {
   registerQuotationsHandlers(db)
   registerReportsHandlers(db)
   registerSyncHandlers(db)
+  registerUpdateHandlers()
 }

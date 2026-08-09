@@ -67,19 +67,24 @@ export function CustomerPicker({
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
+  const needle = query.trim().toLowerCase()
+
   const matches = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const pool = needle
-      ? customers.filter((customer) => {
-          const haystack = [customer.name, customer.city, customer.gstin]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase()
-          return haystack.includes(needle)
-        })
-      : customers
-    return pool.slice(0, MAX_RESULTS)
-  }, [customers, query])
+    if (!needle) return []
+    return customers
+      .filter((customer) => {
+        const haystack = [customer.name, customer.city, customer.gstin]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        return haystack.includes(needle)
+      })
+      .slice(0, MAX_RESULTS)
+  }, [customers, needle])
+
+  // The list only appears once something has been typed: opening a 125-row
+  // dropdown on focus buries the rest of the form for no benefit.
+  const showList = open && needle.length > 0
 
   useEffect(() => {
     setHighlighted(0)
@@ -97,10 +102,10 @@ export function CustomerPicker({
 
   // Keep the highlighted row in view when navigating with the keyboard.
   useEffect(() => {
-    if (!open) return
+    if (!showList) return
     const node = listRef.current?.children[highlighted] as HTMLElement | undefined
     node?.scrollIntoView({ block: 'nearest' })
-  }, [highlighted, open])
+  }, [highlighted, showList])
 
   const choose = (customer: Customer): void => {
     onChange(selectionFromCustomer(customer))
@@ -124,7 +129,7 @@ export function CustomerPicker({
       event.preventDefault()
       setHighlighted((current) => Math.max(current - 1, 0))
     } else if (event.key === 'Enter') {
-      if (open && matches[highlighted]) {
+      if (showList && matches[highlighted]) {
         event.preventDefault()
         choose(matches[highlighted]!)
       }
@@ -166,12 +171,12 @@ export function CustomerPicker({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={showList}
         aria-controls="customer-picker-list"
         aria-autocomplete="list"
       />
 
-      {open && (
+      {showList && (
         <ul className="picker-list" id="customer-picker-list" ref={listRef} role="listbox">
           {matches.map((customer, index) => (
             <li
