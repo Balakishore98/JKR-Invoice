@@ -1,0 +1,26 @@
+node_modules/
+out/
+dist/
+release/
+build/
+
+# Local database and migration output - business data, never committed
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

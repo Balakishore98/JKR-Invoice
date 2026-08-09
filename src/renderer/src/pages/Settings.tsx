@@ -1,0 +1,382 @@
+import { useEffect, useState } from 'react'
+import type { CompanySettings, SyncStatus } from '@shared/types'
+import type { SettingsUpdateInput } from '@shared/api'
+import { useToast } from '../components/Toast'
+import { formatDate } from '../lib/format'
+import { GST_STATES, stateNameForCode } from '../lib/gstStates'
+
+export default function Settings(): JSX.Element {
+  const { notify } = useToast()
+  const [settings, setSettings] = useState<CompanySettings | null>(null)
+  const [draft, setDraft] = useState<SettingsUpdateInput>({})
+  const [gmailPassword, setGmailPassword] = useState('')
+  const [supabaseKey, setSupabaseKey] = useState('')
+  const [sync, setSync] = useState<SyncStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const refresh = async (): Promise<void> => {
+    const current = await window.api.settings.get()
+    setSettings(current)
+    setDraft({
+      name: current.name,
+      tagline: current.tagline,
+      addressLine1: current.addressLine1,
+      addressLine2: current.addressLine2,
+      city: current.city,
+      state: current.state,
+      stateCode: current.stateCode,
+      pincode: current.pincode,
+      gstin: current.gstin,
+      pan: current.pan,
+      email: current.email,
+      phone: current.phone,
+      bankName: current.bankName,
+      bankAccountNo: current.bankAccountNo,
+      bankIfsc: current.bankIfsc,
+      defaultGstRate: current.defaultGstRate,
+      invoicePrefix: current.invoicePrefix,
+      quotationPrefix: current.quotationPrefix,
+      supabaseUrl: current.supabaseUrl
+    })
+    setSync(await window.api.sync.status())
+  }
+
+  useEffect(() => {
+    refresh()
+  }, [])
+
+  const patch = (changes: SettingsUpdateInput): void => setDraft((prev) => ({ ...prev, ...changes }))
+
+  const saveCompany = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await window.api.settings.update(draft)
+      notify('Company settings saved.', 'success')
+      refresh()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to save.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveGmail = async (): Promise<void> => {
+    if (!settings) return
+    setBusy(true)
+    try {
+      await window.api.settings.setGmailAppPassword({
+        gmailAddress: draft.email ?? settings.email ?? '',
+        appPassword: gmailPassword
+      })
+      setGmailPassword('')
+      notify('Gmail credentials saved securely.', 'success')
+      refresh()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to save.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const testGmail = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const result = await window.api.settings.testGmail()
+      notify(result.message, result.ok ? 'success' : 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveSupabase = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await window.api.settings.setSupabaseConfig({
+        url: draft.supabaseUrl ?? '',
+        anonKey: supabaseKey
+      })
+      setSupabaseKey('')
+      notify('Cloud backup settings saved.', 'success')
+      refresh()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to save.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const syncNow = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const result = await window.api.sync.now()
+      notify(
+        result.error ? `Sync stopped: ${result.error}` : `Backed up ${result.synced} changes.`,
+        result.error ? 'error' : 'success'
+      )
+      refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!settings) return <div className="empty">Loading...</div>
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h2>Settings</h2>
+          <p>Company details, invoice numbering, email and cloud backup</p>
+        </div>
+      </div>
+
+      <div className="card">
+        <p className="card-title">Company Details (printed on every invoice)</p>
+        <div className="form-grid">
+          <div className="field">
+            <label>Company Name</label>
+            <input value={draft.name ?? ''} onChange={(e) => patch({ name: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Tagline</label>
+            <input
+              value={draft.tagline ?? ''}
+              onChange={(e) => patch({ tagline: e.target.value })}
+              placeholder="MFRS. : CNC INDEXABLE TOOLING"
+            />
+          </div>
+          <div className="field full">
+            <label>Address Line 1</label>
+            <input
+              value={draft.addressLine1 ?? ''}
+              onChange={(e) => patch({ addressLine1: e.target.value })}
+            />
+          </div>
+          <div className="field full">
+            <label>Address Line 2</label>
+            <input
+              value={draft.addressLine2 ?? ''}
+              onChange={(e) => patch({ addressLine2: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>City</label>
+            <input value={draft.city ?? ''} onChange={(e) => patch({ city: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Pincode</label>
+            <input
+              value={draft.pincode ?? ''}
+              onChange={(e) => patch({ pincode: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>State</label>
+            <select
+              value={draft.stateCode ?? ''}
+              onChange={(e) =>
+                patch({
+                  stateCode: e.target.value,
+                  state: stateNameForCode(e.target.value) ?? ''
+                })
+              }
+            >
+              {GST_STATES.map((state) => (
+                <option key={state.code} value={state.code}>
+                  {state.code} - {state.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>GSTIN</label>
+            <input value={draft.gstin ?? ''} onChange={(e) => patch({ gstin: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>PAN</label>
+            <input value={draft.pan ?? ''} onChange={(e) => patch({ pan: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Phone</label>
+            <input value={draft.phone ?? ''} onChange={(e) => patch({ phone: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Email</label>
+            <input value={draft.email ?? ''} onChange={(e) => patch({ email: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Default GST Rate (%)</label>
+            <input
+              className="num"
+              type="number"
+              value={draft.defaultGstRate ?? 18}
+              onChange={(e) => patch({ defaultGstRate: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+
+        <p className="card-title" style={{ marginTop: 22 }}>
+          Bank Details
+        </p>
+        <div className="form-grid">
+          <div className="field full">
+            <label>Bank Name &amp; Branch</label>
+            <input
+              value={draft.bankName ?? ''}
+              onChange={(e) => patch({ bankName: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>Account Number</label>
+            <input
+              value={draft.bankAccountNo ?? ''}
+              onChange={(e) => patch({ bankAccountNo: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>IFSC Code</label>
+            <input
+              value={draft.bankIfsc ?? ''}
+              onChange={(e) => patch({ bankIfsc: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <p className="card-title" style={{ marginTop: 22 }}>
+          Numbering
+        </p>
+        <div className="form-grid">
+          <div className="field">
+            <label>Next Invoice Number</label>
+            <input value={settings.nextInvoiceNo} readOnly className="num muted" />
+          </div>
+          <div className="field">
+            <label>Invoice Prefix</label>
+            <input
+              value={draft.invoicePrefix ?? ''}
+              onChange={(e) => patch({ invoicePrefix: e.target.value })}
+              placeholder="(none)"
+            />
+          </div>
+          <div className="field">
+            <label>Next Quotation Number</label>
+            <input value={settings.nextQuotationNo} readOnly className="num muted" />
+          </div>
+          <div className="field">
+            <label>Quotation Prefix</label>
+            <input
+              value={draft.quotationPrefix ?? ''}
+              onChange={(e) => patch({ quotationPrefix: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="modal-actions">
+          <button className="primary" onClick={saveCompany} disabled={busy}>
+            Save Company Settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <p className="card-title">Email (Gmail)</p>
+        <p className="muted" style={{ marginTop: -8, fontSize: 12.5 }}>
+          Generate an App Password at{' '}
+          <strong>Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords</strong>{' '}
+          and paste it below. It is encrypted with Windows credential protection and never leaves
+          this PC.
+        </p>
+        <div className="form-grid">
+          <div className="field">
+            <label>Gmail Address</label>
+            <input value={draft.email ?? ''} onChange={(e) => patch({ email: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>App Password {settings.hasGmailAppPassword && <span>(saved)</span>}</label>
+            <input
+              type="password"
+              value={gmailPassword}
+              onChange={(e) => setGmailPassword(e.target.value)}
+              placeholder={settings.hasGmailAppPassword ? '********' : 'xxxx xxxx xxxx xxxx'}
+            />
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button onClick={testGmail} disabled={busy || !settings.hasGmailAppPassword}>
+            Send Test Email
+          </button>
+          <button className="primary" onClick={saveGmail} disabled={busy || !gmailPassword}>
+            Save Email Settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <p className="card-title">Cloud Backup (Supabase)</p>
+        <p className="muted" style={{ marginTop: -8, fontSize: 12.5 }}>
+          Optional. Your data is always saved on this PC first &mdash; the app works fully offline.
+          When a connection is available, changes are copied to your Supabase project as a backup.
+          Run <code>supabase/schema.sql</code> in the Supabase SQL Editor once before enabling this.
+        </p>
+        <div className="form-grid">
+          <div className="field full">
+            <label>Supabase Project URL</label>
+            <input
+              value={draft.supabaseUrl ?? ''}
+              onChange={(e) => patch({ supabaseUrl: e.target.value })}
+              placeholder="https://xxxxx.supabase.co"
+            />
+          </div>
+          <div className="field full">
+            <label>
+              Supabase Service Role Key {settings.hasSupabaseKey && <span>(saved)</span>}
+            </label>
+            <input
+              type="password"
+              value={supabaseKey}
+              onChange={(e) => setSupabaseKey(e.target.value)}
+              placeholder={settings.hasSupabaseKey ? '********' : 'eyJhbGci...'}
+            />
+            <span className="muted" style={{ fontSize: 11.5 }}>
+              Settings &rarr; API &rarr; <strong>service_role</strong> key. The tables are locked
+              down so the public key cannot read them. This key grants full access &mdash; keep it
+              on this PC only and never share it.
+            </span>
+          </div>
+        </div>
+
+        {sync && (
+          <div className="stat-grid" style={{ marginTop: 16, marginBottom: 0 }}>
+            <div className="stat">
+              <div className="label">Backup Status</div>
+              <div className="value" style={{ fontSize: 16 }}>
+                {sync.configured ? 'Connected' : 'Not configured'}
+              </div>
+              <div className="sub">{sync.pendingCount} changes waiting</div>
+            </div>
+            <div className="stat">
+              <div className="label">Last Backup</div>
+              <div className="value" style={{ fontSize: 16 }}>
+                {sync.lastSyncedAt ? formatDate(sync.lastSyncedAt) : 'Never'}
+              </div>
+              {sync.lastError && (
+                <div className="sub" style={{ color: 'var(--danger)' }}>
+                  {sync.lastError}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="modal-actions">
+          <button onClick={syncNow} disabled={busy || !settings.hasSupabaseKey}>
+            Back Up Now
+          </button>
+          <button className="primary" onClick={saveSupabase} disabled={busy || !supabaseKey}>
+            Save Backup Settings
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}

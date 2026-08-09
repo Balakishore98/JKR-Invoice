@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import type { Quotation } from '@shared/types'
+import { Modal } from '../components/Modal'
+import { StatusBadge } from '../components/StatusBadge'
+import { useToast } from '../components/Toast'
+import { formatCurrency, formatDate } from '../lib/format'
+
+export default function Quotations(): JSX.Element {
+  const { notify } = useToast()
+  const navigate = useNavigate()
+  const [quotations, setQuotations] = useState<Quotation[]>([])
+  const [search, setSearch] = useState('')
+  const [emailing, setEmailing] = useState<{ quotation: Quotation; to: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setQuotations(await window.api.quotations.list(search || undefined))
+  }, [search])
+
+  useEffect(() => {
+    const timer = setTimeout(load, 200)
+    return () => clearTimeout(timer)
+  }, [load])
+
+  const convert = async (quotation: Quotation): Promise<void> => {
+    if (!confirm(`Convert quotation ${quotation.quotationNo} into a tax invoice?`)) return
+    try {
+      const invoice = await window.api.quotations.convertToInvoice(quotation.id)
+      notify(`Created invoice #${invoice.invoiceNo}.`, 'success')
+      navigate(`/invoices/${invoice.id}`)
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to convert.', 'error')
+    }
+  }
+
+  const savePdf = async (quotation: Quotation): Promise<void> => {
+    setBusy(true)
+    try {
+      const path = await window.api.quotations.savePdf(quotation.id)
+      if (path) notify(`Saved to ${path}`, 'success')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to save PDF.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openEmail = async (quotation: Quotation): Promise<void> => {
+    let to = ''
+    if (quotation.customerId) {
+      const customer = await window.api.customers.get(quotation.customerId)
+      to = customer?.email ?? ''
+    }
+    setEmailing({ quotation, to })
+  }
+
+  const sendEmail = async (): Promise<void> => {
+    if (!emailing) return
+    if (!emailing.to.trim()) {
+      notify('Enter a recipient email address.', 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await window.api.quotations.email({
+        id: emailing.quotation.id,
+        to: emailing.to.trim()
+      })
+      notify(result.message, result.ok ? 'success' : 'error')
+      if (result.ok) {
+        setEmailing(null)
+        load()
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h2>Quotations</h2>
+          <p>{quotations.length} quotations</p>
+        </div>
+        <div className="page-actions">
+          <button className="primary" onClick={() => navigate('/quotations/new')}>
+            New Quotation
+          </button>
+        </div>
+      </div>
+
+      <div className="toolbar">
+        <input
+          placeholder="Search by quotation number or customer..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          style={{ minWidth: 320 }}
+        />
+      </div>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Quotation #</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th className="num">Net Total</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotations.map((quotation) => (
+                <tr key={quotation.id}>
+                  <td>
+                    <Link to={`/quotations/${quotation.id}`}>
+                      <strong>{quotation.quotationNo}</strong>
+                    </Link>
+                  </td>
+                  <td>{formatDate(quotation.quotationDate)}</td>
+                  <td>{quotation.customerName}</td>
+                  <td className="num">
+                    <strong>{formatCurrency(quotation.netTotal)}</strong>
+                  </td>
+                  <td>
+                    <StatusBadge status={quotation.status} />
+                  </td>
+                  <td>
+                    <div className="btn-row">
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() => window.api.quotations.print(quotation.id)}
+                      >
+                        Print
+                      </button>
+                      <button className="small" disabled={busy} onClick={() => savePdf(quotation)}>
+                        PDF
+                      </button>
+                      <button className="small" disabled={busy} onClick={() => openEmail(quotation)}>
+                        Email
+                      </button>
+                      {quotation.status !== 'converted' && (
+                        <button className="small primary" onClick={() => convert(quotation)}>
+                          To Invoice
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {quotations.length === 0 && (
+            <div className="empty">
+              {search ? 'No quotations match your search.' : 'No quotations yet. Create your first one.'}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {emailing && (
+        <Modal
+          title={`Email Quotation ${emailing.quotation.quotationNo}`}
+          onClose={() => setEmailing(null)}
+          footer={
+            <>
+              <button onClick={() => setEmailing(null)}>Cancel</button>
+              <button className="primary" onClick={sendEmail} disabled={busy}>
+                {busy ? 'Sending...' : 'Send'}
+              </button>
+            </>
+          }
+        >
+          <div className="form-grid">
+            <div className="field full">
+              <label>To</label>
+              <input
+                value={emailing.to}
+                onChange={(event) =>
+                  setEmailing((prev) => (prev ? { ...prev, to: event.target.value } : prev))
+                }
+                placeholder="customer@example.com"
+                autoFocus
+              />
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}

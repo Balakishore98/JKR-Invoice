@@ -1,0 +1,65 @@
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { ToastProvider } from './components/Toast'
+import Dashboard from './pages/Dashboard'
+import Customers from './pages/Customers'
+import Products from './pages/Products'
+import Invoices from './pages/Invoices'
+import InvoiceEditor from './pages/InvoiceEditor'
+import Quotations from './pages/Quotations'
+import QuotationEditor from './pages/QuotationEditor'
+import Reports from './pages/Reports'
+import Settings from './pages/Settings'
+
+const NAV_LINKS = [
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/invoices', label: 'Invoices' },
+  { to: '/quotations', label: 'Quotations' },
+  { to: '/customers', label: 'Customers' },
+  { to: '/products', label: 'Products / HSN' },
+  { to: '/reports', label: 'Reports' },
+  { to: '/settings', label: 'Settings' }
+]
+
+export default function App(): JSX.Element {
+  return (
+    <ToastProvider>
+      <div className="app">
+        <aside className="sidebar">
+          <div className="sidebar-brand">
+            <h1>JKR Engineering</h1>
+            <p>Billing System</p>
+          </div>
+          <nav>
+            {NAV_LINKS.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) => (isActive ? 'active' : '')}
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="sidebar-footer">Works offline &middot; v0.1.0</div>
+        </aside>
+
+        <main className="main">
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/invoices" element={<Invoices />} />
+            <Route path="/invoices/new" element={<InvoiceEditor />} />
+            <Route path="/invoices/:id" element={<InvoiceEditor />} />
+            <Route path="/quotations" element={<Quotations />} />
+            <Route path="/quotations/new" element={<QuotationEditor />} />
+            <Route path="/quotations/:id" element={<QuotationEditor />} />
+            <Route path="/customers" element={<Customers />} />
+            <Route path="/products" element={<Products />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/settings" element={<Settings />} />
+          </Routes>
+        </main>
+      </div>
+    </ToastProvider>
+  )
+}

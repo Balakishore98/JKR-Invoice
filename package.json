@@ -1,0 +1,41 @@
+{
+  "name": "jkr-billing-software",
+  "version": "0.1.0",
+  "description": "JKR Engineering billing, quotation and invoicing desktop app",
+  "main": "./out/main/index.js",
+  "author": "JKR Engineering",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && electron-vite build",
+    "postinstall": "electron-builder install-app-deps",
+    "build:win": "npm run build && electron-builder --win",
+    "migrate:legacy": "cross-env ELECTRON_RUN_AS_NODE=1 electron --import tsx scripts/migrate-legacy-data.ts",
+    "verify:tax": "tsx scripts/verify-tax-calc.ts",
+    "smoke": "node scripts/run-smoke.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "better-sqlite3": "^11.3.0",
+    "nodemailer": "^6.9.15",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.7.4",
+    "@types/nodemailer": "^6.4.15",
+    "@types/react": "^18.3.10",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "cross-env": "^10.1.0",
+    "electron": "^32.1.2",
+    "electron-builder": "^24.13.3",
+    "electron-vite": "^2.3.0",
+    "exceljs": "^4.4.0",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8"
+  }
+}

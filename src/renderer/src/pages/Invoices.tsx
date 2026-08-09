@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import type { DocStatus, Invoice } from '@shared/types'
+import { Modal } from '../components/Modal'
+import { StatusBadge } from '../components/StatusBadge'
+import { useToast } from '../components/Toast'
+import { formatCurrency, formatDate } from '../lib/format'
+
+const STATUS_OPTIONS: DocStatus[] = ['issued', 'paid', 'overdue', 'cancelled']
+
+export default function Invoices(): JSX.Element {
+  const { notify } = useToast()
+  const navigate = useNavigate()
+  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState<'' | DocStatus>('')
+  const [emailing, setEmailing] = useState<{ invoice: Invoice; to: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setInvoices(
+      await window.api.invoices.list({
+        search: search || undefined,
+        status: status || undefined,
+        limit: 300
+      })
+    )
+  }, [search, status])
+
+  useEffect(() => {
+    const timer = setTimeout(load, 200)
+    return () => clearTimeout(timer)
+  }, [load])
+
+  const changeStatus = async (invoice: Invoice, next: DocStatus): Promise<void> => {
+    await window.api.invoices.setStatus(invoice.id, next)
+    notify(`Invoice #${invoice.invoiceNo} marked ${next}.`, 'success')
+    load()
+  }
+
+  const savePdf = async (invoice: Invoice): Promise<void> => {
+    setBusy(true)
+    try {
+      const path = await window.api.invoices.savePdf(invoice.id)
+      if (path) notify(`Saved to ${path}`, 'success')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to save PDF.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openEmail = async (invoice: Invoice): Promise<void> => {
+    let to = ''
+    if (invoice.customerId) {
+      const customer = await window.api.customers.get(invoice.customerId)
+      to = customer?.email ?? ''
+    }
+    setEmailing({ invoice, to })
+  }
+
+  const sendEmail = async (): Promise<void> => {
+    if (!emailing) return
+    if (!emailing.to.trim()) {
+      notify('Enter a recipient email address.', 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await window.api.invoices.email({
+        id: emailing.invoice.id,
+        to: emailing.to.trim()
+      })
+      notify(result.message, result.ok ? 'success' : 'error')
+      if (result.ok) {
+        setEmailing(null)
+        load()
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h2>Invoices</h2>
+          <p>{invoices.length} invoices</p>
+        </div>
+        <div className="page-actions">
+          <button className="primary" onClick={() => navigate('/invoices/new')}>
+            New Invoice
+          </button>
+        </div>
+      </div>
+
+      <div className="toolbar">
+        <input
+          placeholder="Search by invoice number or customer..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          style={{ minWidth: 320 }}
+        />
+        <select value={status} onChange={(event) => setStatus(event.target.value as DocStatus | '')}>
+          <option value="">All statuses</option>
+          {STATUS_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th className="num">Taxable</th>
+                <th className="num">Tax</th>
+                <th className="num">Net Total</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((invoice) => (
+                <tr key={invoice.id}>
+                  <td>
+                    <Link to={`/invoices/${invoice.id}`}>
+                      <strong>{invoice.invoiceNo}</strong>
+                    </Link>
+                    {invoice.source === 'legacy_import' && (
+                      <span className="muted" style={{ fontSize: 11 }}>
+                        {' '}
+                        (archive)
+                      </span>
+                    )}
+                  </td>
+                  <td>{formatDate(invoice.invoiceDate)}</td>
+                  <td>{invoice.customerName}</td>
+                  <td className="num">{formatCurrency(invoice.subtotal)}</td>
+                  <td className="num">
+                    {formatCurrency(invoice.cgstAmount + invoice.sgstAmount + invoice.igstAmount)}
+                  </td>
+                  <td className="num">
+                    <strong>{formatCurrency(invoice.netTotal)}</strong>
+                  </td>
+                  <td>
+                    <StatusBadge status={invoice.status} />
+                  </td>
+                  <td>
+                    <div className="btn-row">
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() => window.api.invoices.print(invoice.id)}
+                      >
+                        Print
+                      </button>
+                      <button className="small" disabled={busy} onClick={() => savePdf(invoice)}>
+                        PDF
+                      </button>
+                      <button className="small" disabled={busy} onClick={() => openEmail(invoice)}>
+                        Email
+                      </button>
+                      {invoice.status !== 'paid' && (
+                        <button
+                          className="small"
+                          onClick={() => changeStatus(invoice, 'paid')}
+                          title="Mark as paid"
+                        >
+                          Paid
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {invoices.length === 0 && (
+            <div className="empty">
+              {search || status
+                ? 'No invoices match your filters.'
+                : 'No invoices yet. Create your first one.'}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {emailing && (
+        <Modal
+          title={`Email Invoice #${emailing.invoice.invoiceNo}`}
+          onClose={() => setEmailing(null)}
+          footer={
+            <>
+              <button onClick={() => setEmailing(null)}>Cancel</button>
+              <button className="primary" onClick={sendEmail} disabled={busy}>
+                {busy ? 'Sending...' : 'Send'}
+              </button>
+            </>
+          }
+        >
+          <div className="form-grid">
+            <div className="field full">
+              <label>To</label>
+              <input
+                value={emailing.to}
+                onChange={(event) =>
+                  setEmailing((prev) => (prev ? { ...prev, to: event.target.value } : prev))
+                }
+                placeholder="customer@example.com"
+                autoFocus
+              />
+            </div>
+            <div className="field full">
+              <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+                The invoice PDF will be attached automatically and sent from your configured Gmail
+                account.
+              </p>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
