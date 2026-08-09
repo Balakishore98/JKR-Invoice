@@ -213,6 +213,8 @@ export interface CustomerLedgerEntry {
 export interface DashboardSummary {
   currentMonthRevenue: number
   currentMonthInvoiceCount: number
+  /** Last month up to the same day, so a part-finished month compares fairly. */
+  previousMonthToDateRevenue: number
   outstandingAmount: number
   outstandingCount: number
   revenueByMonth: { month: string; total: number }[]

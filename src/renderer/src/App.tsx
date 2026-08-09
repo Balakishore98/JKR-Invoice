@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import logoUrl from '@resources/logo.png'
 import { ToastProvider } from './components/Toast'
+import { Icon, type IconName } from './components/Icon'
 import Dashboard from './pages/Dashboard'
 import Customers from './pages/Customers'
 import Products from './pages/Products'
@@ -12,14 +13,34 @@ import QuotationEditor from './pages/QuotationEditor'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 
-const NAV_LINKS = [
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/invoices', label: 'Invoices' },
-  { to: '/quotations', label: 'Quotations' },
-  { to: '/customers', label: 'Customers' },
-  { to: '/products', label: 'Products / HSN' },
-  { to: '/reports', label: 'Reports' },
-  { to: '/settings', label: 'Settings' }
+interface NavLinkSpec {
+  to: string
+  label: string
+  icon: IconName
+}
+
+// Grouped so billing work sits apart from the records it draws on.
+const NAV_GROUPS: { heading: string; links: NavLinkSpec[] }[] = [
+  {
+    heading: 'Billing',
+    links: [
+      { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+      { to: '/invoices', label: 'Invoices', icon: 'invoice' },
+      { to: '/quotations', label: 'Quotations', icon: 'quote' }
+    ]
+  },
+  {
+    heading: 'Records',
+    links: [
+      { to: '/customers', label: 'Customers', icon: 'customers' },
+      { to: '/products', label: 'Products / HSN', icon: 'catalog' },
+      { to: '/reports', label: 'Reports', icon: 'reports' }
+    ]
+  },
+  {
+    heading: 'System',
+    links: [{ to: '/settings', label: 'Settings', icon: 'settings' }]
+  }
 ]
 
 export default function App(): JSX.Element {
@@ -45,17 +66,26 @@ export default function App(): JSX.Element {
             </div>
           </div>
           <nav>
-            {NAV_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                className={({ isActive }) => (isActive ? 'active' : '')}
-              >
-                {link.label}
-              </NavLink>
+            {NAV_GROUPS.map((group) => (
+              <div key={group.heading}>
+                <div className="nav-section">{group.heading}</div>
+                {group.links.map((link) => (
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                  >
+                    <Icon name={link.icon} />
+                    {link.label}
+                  </NavLink>
+                ))}
+              </div>
             ))}
           </nav>
-          <div className="sidebar-footer">Works offline &middot; v0.1.0</div>
+          <div className="sidebar-footer">
+            <span className="dot-live" />
+            Works offline &middot; v0.1.0
+          </div>
         </aside>
 
         <main className="main">

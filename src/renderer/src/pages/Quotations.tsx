@@ -11,6 +11,9 @@ import {
   type PeriodValue
 } from '../components/PeriodFilter'
 import { StatusBadge } from '../components/StatusBadge'
+import { RowMenu } from '../components/RowMenu'
+import { EmptyState } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { formatCurrency, formatDate } from '../lib/format'
 
@@ -124,18 +127,22 @@ export default function Quotations(): JSX.Element {
         </div>
         <div className="page-actions">
           <button className="primary" onClick={() => navigate('/quotations/new')}>
+            <Icon name="plus" />
             New Quotation
           </button>
         </div>
       </div>
 
       <div className="toolbar">
-        <input
-          placeholder="Search by quotation number or customer..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ minWidth: 320 }}
-        />
+        <span className="search-field">
+          <Icon name="search" />
+          <input
+            placeholder="Search quotation number or customer"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            style={{ minWidth: 268 }}
+          />
+        </span>
         <CustomerFilter customers={customers} value={customerId} onChange={setCustomerId} />
         <PeriodFilter value={period} onChange={setPeriod} />
       </div>
@@ -150,7 +157,7 @@ export default function Quotations(): JSX.Element {
                 <th>Customer</th>
                 <th className="num">Net Total</th>
                 <th>Status</th>
-                <th></th>
+                <th style={{ width: 44 }}></th>
               </tr>
             </thead>
             <tbody>
@@ -161,7 +168,7 @@ export default function Quotations(): JSX.Element {
                       <strong>{quotation.quotationNo}</strong>
                     </Link>
                   </td>
-                  <td>{formatDate(quotation.quotationDate)}</td>
+                  <td className="cell-muted">{formatDate(quotation.quotationDate)}</td>
                   <td>{quotation.customerName}</td>
                   <td className="num">
                     <strong>{formatCurrency(quotation.netTotal)}</strong>
@@ -169,39 +176,52 @@ export default function Quotations(): JSX.Element {
                   <td>
                     <StatusBadge status={quotation.status} />
                   </td>
-                  <td>
-                    <div className="btn-row">
-                      <button
-                        className="small"
-                        disabled={busy}
-                        onClick={() => window.api.quotations.print(quotation.id)}
-                      >
-                        Print
-                      </button>
-                      <button className="small" disabled={busy} onClick={() => savePdf(quotation)}>
-                        PDF
-                      </button>
-                      <button className="small" disabled={busy} onClick={() => openEmail(quotation)}>
-                        Email
-                      </button>
-                      {quotation.status !== 'converted' && (
-                        <button className="small primary" onClick={() => convert(quotation)}>
-                          To Invoice
-                        </button>
-                      )}
-                      <button className="small danger" onClick={() => remove(quotation)}>
-                        Delete
-                      </button>
-                    </div>
+                  <td className="right">
+                    <RowMenu
+                      disabled={busy}
+                      actions={[
+                        {
+                          label: 'Print',
+                          icon: 'print',
+                          onSelect: () => window.api.quotations.print(quotation.id)
+                        },
+                        { label: 'Save as PDF', icon: 'pdf', onSelect: () => savePdf(quotation) },
+                        {
+                          label: 'Email to customer',
+                          icon: 'mail',
+                          onSelect: () => openEmail(quotation)
+                        },
+                        {
+                          label: 'Convert to invoice',
+                          icon: 'invoice',
+                          separated: true,
+                          hidden: quotation.status === 'converted',
+                          onSelect: () => convert(quotation)
+                        },
+                        {
+                          label: 'Delete permanently',
+                          icon: 'trash',
+                          danger: true,
+                          separated: true,
+                          onSelect: () => remove(quotation)
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {quotations.length === 0 && (
-            <div className="empty">
-              {search ? 'No quotations match your search.' : 'No quotations yet. Create your first one.'}
-            </div>
+            <EmptyState
+              icon="quote"
+              title={
+                search || customerId
+                  ? 'No quotations match these filters'
+                  : `No quotations in ${periodLabel(period)}`
+              }
+              hint="Prepare a quote and convert it to an invoice once accepted."
+            />
           )}
         </div>
       </div>

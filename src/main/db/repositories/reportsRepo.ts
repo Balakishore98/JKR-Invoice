@@ -154,6 +154,18 @@ export function dashboardSummary(db: Database.Database): DashboardSummary {
     )
     .get() as { revenue: number; count: number }
 
+  // Last month up to the SAME day of the month. Comparing a part-finished month
+  // against a whole one manufactures a large fake drop early in every month.
+  const previousMonthToDate = db
+    .prepare(
+      `SELECT COALESCE(SUM(net_total), 0) as revenue
+       FROM invoices
+       WHERE ${NOT_CANCELLED}
+         AND invoice_date >= date('now', 'start of month', '-1 month')
+         AND invoice_date <= date('now', '-1 month')`
+    )
+    .get() as { revenue: number }
+
   const outstanding = db
     .prepare(
       `SELECT COALESCE(SUM(net_total), 0) as amount, COUNT(*) as count
@@ -185,6 +197,7 @@ export function dashboardSummary(db: Database.Database): DashboardSummary {
   return {
     currentMonthRevenue: currentMonth.revenue,
     currentMonthInvoiceCount: currentMonth.count,
+    previousMonthToDateRevenue: previousMonthToDate.revenue,
     outstandingAmount: outstanding.amount,
     outstandingCount: outstanding.count,
     revenueByMonth,

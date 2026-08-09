@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GstSummaryRow, HsnSummaryRow, MonthlySalesRow } from '@shared/types'
 import type { ExportColumn, ExportFormat, InvoiceRegisterRow } from '@shared/api'
 import { useToast } from '../components/Toast'
+import { Icon } from '../components/Icon'
+import { EmptyState } from '../components/EmptyState'
 import { formatCurrency, formatDate, monthLabel } from '../lib/format'
 
 type Tab = 'register' | 'monthly' | 'gst' | 'hsn'
@@ -214,29 +216,34 @@ export default function Reports(): JSX.Element {
         </div>
         <div className="page-actions">
           <button disabled={busy} onClick={() => doExport('csv')}>
-            Export CSV
+            <Icon name="download" />
+            CSV
           </button>
           <button disabled={busy} onClick={() => doExport('xlsx')}>
-            Export Excel
+            <Icon name="download" />
+            Excel
           </button>
           <button disabled={busy} onClick={() => doExport('pdf')}>
-            Export PDF
+            <Icon name="download" />
+            PDF
           </button>
         </div>
       </div>
 
       <div className="toolbar">
-        {TABS.map((entry) => (
-          <button
-            key={entry.key}
-            className={tab === entry.key ? 'primary' : ''}
-            onClick={() => setTab(entry.key)}
-          >
-            {entry.label}
-          </button>
-        ))}
+        <span className="segmented">
+          {TABS.map((entry) => (
+            <button
+              key={entry.key}
+              className={tab === entry.key ? 'on' : ''}
+              onClick={() => setTab(entry.key)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </span>
 
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span className="spacer" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {usesPeriod && (
             <select
               value={month === null ? 'all' : month}
@@ -267,11 +274,11 @@ export default function Reports(): JSX.Element {
           {current.title} — {current.subtitle}
         </p>
         <div className="table-wrap">
-          <table className="data">
+          <table className="data wide">
             <thead>
               <tr>
                 {current.columns.map((column) => (
-                  <th key={column.key} className={column.numeric ? 'num' : ''}>
+                  <th key={column.key} className={column.numeric ? 'num' : 'nowrap'}>
                     {column.label}
                   </th>
                 ))}
@@ -283,7 +290,16 @@ export default function Reports(): JSX.Element {
                   {current.columns.map((column) => {
                     const value = row[column.key]
                     return (
-                      <td key={column.key} className={column.numeric ? 'num' : ''}>
+                      <td
+                        key={column.key}
+                        className={
+                          column.numeric
+                            ? 'num'
+                            : column.key === 'invoiceDate' || column.key === 'month'
+                              ? 'nowrap cell-muted'
+                              : ''
+                        }
+                      >
                         {column.numeric
                           ? formatCurrency(Number(value) || 0)
                           : column.key === 'invoiceDate'
@@ -312,7 +328,11 @@ export default function Reports(): JSX.Element {
             )}
           </table>
           {current.rows.length === 0 && (
-            <div className="empty">No data for {current.subtitle}.</div>
+            <EmptyState
+              icon="reports"
+              title={`Nothing recorded for ${current.subtitle}`}
+              hint="Pick a different month or year from the filters above."
+            />
           )}
         </div>
       </div>

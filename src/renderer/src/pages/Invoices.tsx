@@ -11,6 +11,9 @@ import {
   type PeriodValue
 } from '../components/PeriodFilter'
 import { StatusBadge } from '../components/StatusBadge'
+import { RowMenu } from '../components/RowMenu'
+import { EmptyState } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { formatCurrency, formatDate } from '../lib/format'
 
@@ -139,18 +142,22 @@ export default function Invoices(): JSX.Element {
         </div>
         <div className="page-actions">
           <button className="primary" onClick={() => navigate('/invoices/new')}>
+            <Icon name="plus" />
             New Invoice
           </button>
         </div>
       </div>
 
       <div className="toolbar">
-        <input
-          placeholder="Search by invoice number or customer..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ minWidth: 320 }}
-        />
+        <span className="search-field">
+          <Icon name="search" />
+          <input
+            placeholder="Search invoice number or customer"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            style={{ minWidth: 268 }}
+          />
+        </span>
         <select value={status} onChange={(event) => setStatus(event.target.value as DocStatus | '')}>
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((option) => (
@@ -175,7 +182,7 @@ export default function Invoices(): JSX.Element {
                 <th className="num">Tax</th>
                 <th className="num">Net Total</th>
                 <th>Status</th>
-                <th></th>
+                <th style={{ width: 44 }}></th>
               </tr>
             </thead>
             <tbody>
@@ -186,13 +193,13 @@ export default function Invoices(): JSX.Element {
                       <strong>{invoice.invoiceNo}</strong>
                     </Link>
                     {invoice.source === 'legacy_import' && (
-                      <span className="muted" style={{ fontSize: 11 }}>
+                      <span className="cell-muted" style={{ fontSize: 11 }} title="Imported from the Excel records">
                         {' '}
-                        (archive)
+                        archive
                       </span>
                     )}
                   </td>
-                  <td>{formatDate(invoice.invoiceDate)}</td>
+                  <td className="cell-muted">{formatDate(invoice.invoiceDate)}</td>
                   <td>{invoice.customerName}</td>
                   <td className="num">{formatCurrency(invoice.subtotal)}</td>
                   <td className="num">
@@ -204,58 +211,58 @@ export default function Invoices(): JSX.Element {
                   <td>
                     <StatusBadge status={invoice.status} />
                   </td>
-                  <td>
-                    <div className="btn-row">
-                      <button
-                        className="small"
-                        disabled={busy}
-                        onClick={() => window.api.invoices.print(invoice.id)}
-                      >
-                        Print
-                      </button>
-                      <button className="small" disabled={busy} onClick={() => savePdf(invoice)}>
-                        PDF
-                      </button>
-                      <button className="small" disabled={busy} onClick={() => openEmail(invoice)}>
-                        Email
-                      </button>
-                      {invoice.status !== 'paid' && (
-                        <button
-                          className="small"
-                          onClick={() => changeStatus(invoice, 'paid')}
-                          title="Mark as paid"
-                        >
-                          Paid
-                        </button>
-                      )}
-                      {invoice.status !== 'cancelled' && (
-                        <button
-                          className="small"
-                          onClick={() => changeStatus(invoice, 'cancelled')}
-                          title="Cancel - keeps the invoice number on record"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      <button
-                        className="small danger"
-                        onClick={() => remove(invoice)}
-                        title="Delete permanently"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                  <td className="right">
+                    <RowMenu
+                      disabled={busy}
+                      actions={[
+                        {
+                          label: 'Print',
+                          icon: 'print',
+                          onSelect: () => window.api.invoices.print(invoice.id)
+                        },
+                        { label: 'Save as PDF', icon: 'pdf', onSelect: () => savePdf(invoice) },
+                        { label: 'Email to customer', icon: 'mail', onSelect: () => openEmail(invoice) },
+                        {
+                          label: 'Mark as paid',
+                          icon: 'check',
+                          separated: true,
+                          hidden: invoice.status === 'paid',
+                          onSelect: () => changeStatus(invoice, 'paid')
+                        },
+                        {
+                          label: 'Cancel invoice',
+                          icon: 'ban',
+                          hidden: invoice.status === 'cancelled',
+                          onSelect: () => changeStatus(invoice, 'cancelled')
+                        },
+                        {
+                          label: 'Delete permanently',
+                          icon: 'trash',
+                          danger: true,
+                          separated: true,
+                          onSelect: () => remove(invoice)
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {invoices.length === 0 && (
-            <div className="empty">
-              {search || status
-                ? 'No invoices match your filters.'
-                : 'No invoices yet. Create your first one.'}
-            </div>
+            <EmptyState
+              icon="invoice"
+              title={
+                search || status || customerId
+                  ? 'No invoices match these filters'
+                  : `No invoices in ${periodLabel(period)}`
+              }
+              hint={
+                search || status || customerId
+                  ? 'Try widening the period or clearing a filter.'
+                  : 'Choose a different period, or raise a new invoice.'
+              }
+            />
           )}
         </div>
       </div>
