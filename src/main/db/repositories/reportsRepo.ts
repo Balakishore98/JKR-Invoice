@@ -9,8 +9,18 @@ import type {
 
 const NOT_CANCELLED = "status != 'cancelled'"
 
-export function monthlySalesRegister(db: Database.Database, year: number): MonthlySalesRow[] {
-  const rows = db
+/**
+ * Grouped by month across any date range, so the same report serves a financial
+ * year (April-March), a calendar year, or a single month. Grouping by month
+ * while filtering by range is what lets an Indian FY be reported at all — a
+ * calendar-year filter cannot express April-to-March.
+ */
+export function monthlySalesRegister(
+  db: Database.Database,
+  fromDate: string,
+  toDate: string
+): MonthlySalesRow[] {
+  return db
     .prepare(
       `SELECT strftime('%Y-%m', invoice_date) as month,
               COUNT(*) as invoiceCount,
@@ -21,12 +31,11 @@ export function monthlySalesRegister(db: Database.Database, year: number): Month
               SUM(freight_charges) as freight,
               SUM(net_total) as netTotal
        FROM invoices
-       WHERE ${NOT_CANCELLED} AND strftime('%Y', invoice_date) = ?
+       WHERE ${NOT_CANCELLED} AND invoice_date BETWEEN ? AND ?
        GROUP BY month
        ORDER BY month`
     )
-    .all(String(year)) as MonthlySalesRow[]
-  return rows
+    .all(fromDate, toDate) as MonthlySalesRow[]
 }
 
 export interface InvoiceRegisterRow {
@@ -77,8 +86,12 @@ export function invoiceRegister(
     .all(fromDate, toDate) as InvoiceRegisterRow[]
 }
 
-export function gstSummary(db: Database.Database, year: number): GstSummaryRow[] {
-  const rows = db
+export function gstSummary(
+  db: Database.Database,
+  fromDate: string,
+  toDate: string
+): GstSummaryRow[] {
+  return db
     .prepare(
       `SELECT strftime('%Y-%m', invoice_date) as month,
               SUM(taxable_value) as taxableValue,
@@ -87,12 +100,11 @@ export function gstSummary(db: Database.Database, year: number): GstSummaryRow[]
               SUM(igst_amount) as igst,
               SUM(net_total) as total
        FROM invoices
-       WHERE ${NOT_CANCELLED} AND strftime('%Y', invoice_date) = ?
+       WHERE ${NOT_CANCELLED} AND invoice_date BETWEEN ? AND ?
        GROUP BY month
        ORDER BY month`
     )
-    .all(String(year)) as GstSummaryRow[]
-  return rows
+    .all(fromDate, toDate) as GstSummaryRow[]
 }
 
 export function hsnSummary(

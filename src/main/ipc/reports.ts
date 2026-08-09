@@ -21,8 +21,16 @@ import {
 
 export function registerReportsHandlers(db: Database.Database): void {
   ipcMain.handle(IPC.reportsDashboard, () => dashboardSummary(db))
-  ipcMain.handle(IPC.reportsMonthlySales, (_event, year: number) => monthlySalesRegister(db, year))
-  ipcMain.handle(IPC.reportsGstSummary, (_event, year: number) => gstSummary(db, year))
+  ipcMain.handle(
+    IPC.reportsMonthlySales,
+    (_event, { fromDate, toDate }: { fromDate: string; toDate: string }) =>
+      monthlySalesRegister(db, fromDate, toDate)
+  )
+  ipcMain.handle(
+    IPC.reportsGstSummary,
+    (_event, { fromDate, toDate }: { fromDate: string; toDate: string }) =>
+      gstSummary(db, fromDate, toDate)
+  )
   ipcMain.handle(
     IPC.reportsHsnSummary,
     (_event, { fromDate, toDate }: { fromDate: string; toDate: string }) =>

@@ -7,6 +7,8 @@ export interface ExportColumn {
   key: string
   label: string
   numeric?: boolean
+  /** A count rather than money — rendered without decimal places. */
+  integer?: boolean
 }
 
 export interface ExportRequest {
@@ -46,7 +48,7 @@ function toCsv(request: ExportRequest): Buffer {
     const totals = request.columns.map((column, index) => {
       if (index === 0) return escapeCsv('TOTAL')
       if (!request.totalKeys!.includes(column.key)) return ''
-      return escapeCsv(sumColumn(request.rows, column.key).toFixed(2))
+      return escapeCsv(sumColumn(request.rows, column.key).toFixed(column.integer ? 0 : 2))
     })
     lines.push(totals.join(','))
   }
@@ -90,7 +92,8 @@ async function toXlsx(request: ExportRequest): Promise<Buffer> {
       })
     )
     added.eachCell((cell, index) => {
-      if (request.columns[index - 1]?.numeric) cell.numFmt = '#,##0.00'
+      const column = request.columns[index - 1]
+      if (column?.numeric) cell.numFmt = column.integer ? '#,##0' : '#,##0.00'
     })
   }
 
@@ -104,7 +107,8 @@ async function toXlsx(request: ExportRequest): Promise<Buffer> {
     )
     totalsRow.font = { bold: true }
     totalsRow.eachCell((cell, index) => {
-      if (request.columns[index - 1]?.numeric) cell.numFmt = '#,##0.00'
+      const column = request.columns[index - 1]
+      if (column?.numeric) cell.numFmt = column.integer ? '#,##0' : '#,##0.00'
     })
   }
 
@@ -139,10 +143,11 @@ async function toPdf(request: ExportRequest): Promise<Buffer> {
         `<tr>${request.columns
           .map((column) => {
             const value = row[column.key]
+            const digits = column.integer ? 0 : 2
             const text = column.numeric
               ? Number(value || 0).toLocaleString('en-IN', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2
+                  minimumFractionDigits: digits,
+                  maximumFractionDigits: digits
                 })
               : escapeHtml(value)
             return `<td class="${column.numeric ? 'num' : ''}">${text}</td>`
@@ -157,9 +162,10 @@ async function toPdf(request: ExportRequest): Promise<Buffer> {
           if (index === 0) return '<td>TOTAL</td>'
           if (!request.totalKeys!.includes(column.key))
             return `<td class="${column.numeric ? 'num' : ''}"></td>`
+          const digits = column.integer ? 0 : 2
           return `<td class="num">${sumColumn(request.rows, column.key).toLocaleString('en-IN', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits
           })}</td>`
         })
         .join('')}</tr>`

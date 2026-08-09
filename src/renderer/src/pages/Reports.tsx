@@ -4,6 +4,13 @@ import type { ExportColumn, ExportFormat, InvoiceRegisterRow } from '@shared/api
 import { useToast } from '../components/Toast'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/EmptyState'
+import {
+  PeriodFilter,
+  defaultPeriod,
+  periodLabel as describePeriod,
+  periodRange,
+  type PeriodValue
+} from '../components/PeriodFilter'
 import { formatCurrency, formatDate, monthLabel } from '../lib/format'
 
 type Tab = 'register' | 'monthly' | 'gst' | 'hsn'
@@ -15,40 +22,13 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'hsn', label: 'HSN Summary' }
 ]
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December'
-]
-
-/** Inclusive first/last day of a month, or of a whole year when month is null. */
-function periodRange(year: number, month: number | null): { from: string; to: string } {
-  if (month === null) {
-    return { from: `${year}-01-01`, to: `${year}-12-31` }
-  }
-  const from = new Date(year, month, 1)
-  const to = new Date(year, month + 1, 0)
-  const iso = (d: Date): string =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  return { from: iso(from), to: iso(to) }
-}
-
 export default function Reports(): JSX.Element {
   const { notify } = useToast()
   const now = new Date()
 
   const [tab, setTab] = useState<Tab>('register')
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState<number | null>(now.getMonth())
+  // Every report reads the same period, so switching tabs keeps the slice.
+  const [period, setPeriod] = useState<PeriodValue>(defaultPeriod)
   const [busy, setBusy] = useState(false)
 
   const [register, setRegister] = useState<InvoiceRegisterRow[]>([])
@@ -56,32 +36,30 @@ export default function Reports(): JSX.Element {
   const [gst, setGst] = useState<GstSummaryRow[]>([])
   const [hsn, setHsn] = useState<HsnSummaryRow[]>([])
 
-  const range = useMemo(() => periodRange(year, month), [year, month])
-
-  const periodLabel = useMemo(
-    () => (month === null ? `${year}` : `${MONTHS[month]} ${year}`),
-    [year, month]
+  // "All time" still needs concrete bounds for the SQL BETWEEN.
+  const range = useMemo(
+    () => periodRange(period) ?? { fromDate: '1900-01-01', toDate: '2999-12-31' },
+    [period]
   )
+  const periodLabel = useMemo(() => describePeriod(period), [period])
 
   const load = useCallback(async () => {
+    const window_ = { fromDate: range.fromDate, toDate: range.toDate }
     const [registerRows, hsnRows, monthlyRows, gstRows] = await Promise.all([
-      window.api.reports.invoiceRegister({ fromDate: range.from, toDate: range.to }),
-      window.api.reports.hsnSummary({ fromDate: range.from, toDate: range.to }),
-      window.api.reports.monthlySales(year),
-      window.api.reports.gstSummary(year)
+      window.api.reports.invoiceRegister(window_),
+      window.api.reports.hsnSummary(window_),
+      window.api.reports.monthlySales(window_),
+      window.api.reports.gstSummary(window_)
     ])
     setRegister(registerRows)
     setHsn(hsnRows)
     setMonthly(monthlyRows)
     setGst(gstRows)
-  }, [range.from, range.to, year])
+  }, [range.fromDate, range.toDate])
 
   useEffect(() => {
     load()
   }, [load])
-
-  const years: number[] = []
-  for (let y = now.getFullYear() + 1; y >= 2017; y--) years.push(y)
 
   // ---- Column definitions, shared by the on-screen table and the exports ----
 
@@ -102,7 +80,7 @@ export default function Reports(): JSX.Element {
 
   const MONTHLY_COLUMNS: ExportColumn[] = [
     { key: 'month', label: 'Month' },
-    { key: 'invoiceCount', label: 'Invoices', numeric: true },
+    { key: 'invoiceCount', label: 'Invoices', numeric: true, integer: true },
     { key: 'salesValue', label: 'Sales Value', numeric: true },
     { key: 'freight', label: 'Freight', numeric: true },
     { key: 'cgst', label: 'CGST', numeric: true },
@@ -124,7 +102,7 @@ export default function Reports(): JSX.Element {
   const HSN_COLUMNS: ExportColumn[] = [
     { key: 'hsnCode', label: 'HSN Code' },
     { key: 'description', label: 'Sample Description' },
-    { key: 'qty', label: 'Qty', numeric: true },
+    { key: 'qty', label: 'Qty', numeric: true, integer: true },
     { key: 'taxableValue', label: 'Taxable Value', numeric: true },
     { key: 'cgst', label: 'CGST', numeric: true },
     { key: 'sgst', label: 'SGST', numeric: true },
@@ -144,25 +122,25 @@ export default function Reports(): JSX.Element {
     },
     monthly: {
       title: 'Monthly Sales Summary',
-      subtitle: String(year),
+      subtitle: periodLabel,
       columns: MONTHLY_COLUMNS,
       rows: monthly.map((row) => ({ ...row, month: monthLabel(row.month) })) as unknown as Record<
         string,
         unknown
       >[],
       totalKeys: ['invoiceCount', 'salesValue', 'freight', 'cgst', 'sgst', 'igst', 'netTotal'],
-      fileName: `Monthly-Sales-${year}`
+      fileName: `Monthly-Sales-${periodLabel.replace(/\s+/g, '-')}`
     },
     gst: {
       title: 'GST Summary',
-      subtitle: `${year} — for GSTR filing`,
+      subtitle: `${periodLabel} — for GSTR filing`,
       columns: GST_COLUMNS,
       rows: gstRowsWithTotal.map((row) => ({
         ...row,
         month: monthLabel(row.month)
       })) as unknown as Record<string, unknown>[],
       totalKeys: ['taxableValue', 'cgst', 'sgst', 'igst', 'totalTax', 'total'],
-      fileName: `GST-Summary-${year}`
+      fileName: `GST-Summary-${periodLabel.replace(/\s+/g, '-')}`
     },
     hsn: {
       title: 'HSN-wise Summary',
@@ -203,8 +181,6 @@ export default function Reports(): JSX.Element {
   const total = (key: string): number =>
     current.rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0)
 
-  const usesPeriod = tab === 'register' || tab === 'hsn'
-
   return (
     <>
       <div className="page-header">
@@ -244,28 +220,7 @@ export default function Reports(): JSX.Element {
         </span>
 
         <span className="spacer" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {usesPeriod && (
-            <select
-              value={month === null ? 'all' : month}
-              onChange={(event) =>
-                setMonth(event.target.value === 'all' ? null : Number(event.target.value))
-              }
-            >
-              <option value="all">Whole year</option>
-              {MONTHS.map((name, index) => (
-                <option key={name} value={index}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          )}
-          <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <PeriodFilter value={period} onChange={setPeriod} />
         </span>
       </div>
 
@@ -301,7 +256,9 @@ export default function Reports(): JSX.Element {
                         }
                       >
                         {column.numeric
-                          ? formatCurrency(Number(value) || 0)
+                          ? column.integer
+                            ? Math.round(Number(value) || 0).toLocaleString('en-IN')
+                            : formatCurrency(Number(value) || 0)
                           : column.key === 'invoiceDate'
                             ? formatDate(String(value))
                             : (value as string) || '-'}
@@ -319,7 +276,9 @@ export default function Reports(): JSX.Element {
                       {index === 0
                         ? 'TOTAL'
                         : current.totalKeys.includes(column.key)
-                          ? formatCurrency(total(column.key))
+                          ? column.integer
+                            ? Math.round(total(column.key)).toLocaleString('en-IN')
+                            : formatCurrency(total(column.key))
                           : ''}
                     </th>
                   ))}

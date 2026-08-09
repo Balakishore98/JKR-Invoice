@@ -157,7 +157,7 @@ async function run(): Promise<void> {
   check('discount deducted (taxable 765)', withDiscount.taxableValue === 765, String(withDiscount.taxableValue))
 
   // --- Reports -------------------------------------------------------------
-  const register = monthlySalesRegister(db, 2026)
+  const register = monthlySalesRegister(db, '2026-01-01', '2026-12-31')
   check('sales register has the invoice', register.length === 1 && register[0]!.netTotal === 1959)
   const dash = dashboardSummary(db)
   check('dashboard outstanding picked up', dash.outstandingCount === 1, String(dash.outstandingCount))

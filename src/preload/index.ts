@@ -52,8 +52,8 @@ const api: JkrApi = {
   },
   reports: {
     dashboard: () => ipcRenderer.invoke(IPC.reportsDashboard),
-    monthlySales: (year) => ipcRenderer.invoke(IPC.reportsMonthlySales, year),
-    gstSummary: (year) => ipcRenderer.invoke(IPC.reportsGstSummary, year),
+    monthlySales: (input) => ipcRenderer.invoke(IPC.reportsMonthlySales, input),
+    gstSummary: (input) => ipcRenderer.invoke(IPC.reportsGstSummary, input),
     hsnSummary: (input) => ipcRenderer.invoke(IPC.reportsHsnSummary, input),
     customerLedger: (customerId) => ipcRenderer.invoke(IPC.reportsCustomerLedger, customerId),
     outstanding: () => ipcRenderer.invoke(IPC.reportsOutstanding),

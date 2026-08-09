@@ -118,6 +118,8 @@ export interface ExportColumn {
   key: string
   label: string
   numeric?: boolean
+  /** A count rather than money — rendered without decimal places. */
+  integer?: boolean
 }
 
 export interface ExportPayload {
@@ -210,8 +212,8 @@ export interface JkrApi {
   }
   reports: {
     dashboard(): Promise<DashboardSummary>
-    monthlySales(year: number): Promise<MonthlySalesRow[]>
-    gstSummary(year: number): Promise<GstSummaryRow[]>
+    monthlySales(input: { fromDate: string; toDate: string }): Promise<MonthlySalesRow[]>
+    gstSummary(input: { fromDate: string; toDate: string }): Promise<GstSummaryRow[]>
     hsnSummary(input: { fromDate: string; toDate: string }): Promise<HsnSummaryRow[]>
     customerLedger(customerId: number): Promise<CustomerLedgerEntry[]>
     outstanding(): Promise<OutstandingInvoiceRow[]>

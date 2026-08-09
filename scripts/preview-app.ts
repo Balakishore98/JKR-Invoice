@@ -56,6 +56,23 @@ async function main(): Promise<void> {
 
     // On the invoice form, type into the customer search so the screenshot
     // shows the picker doing its job rather than an empty field.
+    if (page === 'reports') {
+      // Click through every tab so each is captured under the same period.
+      for (const [index, name] of ['register', 'monthly', 'gst', 'hsn'].entries()) {
+        await win.webContents.executeJavaScript(`
+          (() => {
+            const tabs = document.querySelectorAll('.segmented button');
+            if (tabs[${index}]) tabs[${index}].click();
+            return true;
+          })()
+        `)
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        const shot = await win.webContents.capturePage()
+        fs.writeFileSync(path.join(outDir, `report-${name}.png`), shot.toPNG())
+        console.log('wrote', `report-${name}.png`)
+      }
+    }
+
     if (page.endsWith('/new')) {
       await win.webContents.executeJavaScript(`
         (() => {
