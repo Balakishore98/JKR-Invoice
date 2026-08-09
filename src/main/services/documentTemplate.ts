@@ -69,7 +69,7 @@ const BASE_STYLES = `
   .signature img { display: block; height: 56px; margin: 6px auto 0; object-fit: contain; }
   .signature .spacer { height: 48px; }
   .upi-box { text-align: center; font-size: 11px; color: #374151; }
-  .upi-box img { display: block; width: 104px; height: 104px; object-fit: contain; margin: 4px auto; }
+  .upi-box img { display: block; width: 122px; height: 122px; object-fit: contain; margin: 4px auto; }
   .upi-box .upi-id { font-size: 10.5px; word-break: break-all; max-width: 150px; margin: 0 auto; }
   .terms { font-size: 11px; color: #6b7280; margin-top: 4px; max-width: 320px; }
   .receiver { font-size: 11.5px; color: #374151; margin-top: 26px; }

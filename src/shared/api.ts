@@ -81,6 +81,14 @@ export interface SettingsUpdateInput {
   showUpiOnInvoice?: boolean
 }
 
+export interface QuotationFilters {
+  search?: string
+  status?: DocStatus
+  customerId?: number
+  fromDate?: string
+  toDate?: string
+}
+
 export interface InvoiceFilters {
   search?: string
   status?: DocStatus
@@ -189,7 +197,7 @@ export interface JkrApi {
     email(input: EmailInput): Promise<ActionResult>
   }
   quotations: {
-    list(search?: string): Promise<Quotation[]>
+    list(filters?: QuotationFilters): Promise<Quotation[]>
     get(id: number): Promise<Quotation | null>
     create(input: QuotationFormInput): Promise<Quotation>
     update(id: number, input: QuotationFormInput): Promise<Quotation>

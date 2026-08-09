@@ -8,6 +8,7 @@ import {
   deleteQuotation,
   getQuotation,
   listQuotations,
+  type QuotationFilters,
   markQuotationConverted,
   type NewQuotationData,
   type QuotationUpdateData,
@@ -67,7 +68,9 @@ function brandImages(db: Database.Database) {
 }
 
 export function registerQuotationsHandlers(db: Database.Database): void {
-  ipcMain.handle(IPC.quotationsList, (_event, search?: string) => listQuotations(db, search))
+  ipcMain.handle(IPC.quotationsList, (_event, filters: QuotationFilters = {}) =>
+    listQuotations(db, filters)
+  )
   ipcMain.handle(IPC.quotationsGet, (_event, id: number) => getQuotation(db, id))
 
   ipcMain.handle(IPC.quotationsCreate, (_event, input: QuotationFormInput) => {

@@ -39,7 +39,7 @@ const api: JkrApi = {
     email: (input) => ipcRenderer.invoke(IPC.invoicesEmail, input)
   },
   quotations: {
-    list: (search) => ipcRenderer.invoke(IPC.quotationsList, search),
+    list: (filters) => ipcRenderer.invoke(IPC.quotationsList, filters ?? {}),
     get: (id) => ipcRenderer.invoke(IPC.quotationsGet, id),
     create: (input) => ipcRenderer.invoke(IPC.quotationsCreate, input),
     update: (id, input) => ipcRenderer.invoke(IPC.quotationsUpdate, { id, input }),

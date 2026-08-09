@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { DocStatus, Invoice } from '@shared/types'
+import type { Customer, DocStatus, Invoice } from '@shared/types'
 import { Modal } from '../components/Modal'
+import { CustomerFilter } from '../components/CustomerFilter'
+import {
+  PeriodFilter,
+  defaultPeriod,
+  periodLabel,
+  periodRange,
+  type PeriodValue
+} from '../components/PeriodFilter'
 import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
 import { formatCurrency, formatDate } from '../lib/format'
 
 const STATUS_OPTIONS: DocStatus[] = ['issued', 'paid', 'overdue', 'cancelled']
+
+// Enough for any realistic period; the header says so when it is reached.
+const ROW_LIMIT = 1000
 
 export default function Invoices(): JSX.Element {
   const { notify } = useToast()
@@ -14,18 +25,29 @@ export default function Invoices(): JSX.Element {
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'' | DocStatus>('')
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [customerId, setCustomerId] = useState<number | null>(null)
+  const [period, setPeriod] = useState<PeriodValue>(defaultPeriod)
   const [emailing, setEmailing] = useState<{ invoice: Invoice; to: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    window.api.customers.list().then(setCustomers)
+  }, [])
+
   const load = useCallback(async () => {
+    const range = periodRange(period)
     setInvoices(
       await window.api.invoices.list({
         search: search || undefined,
         status: status || undefined,
-        limit: 300
+        customerId: customerId ?? undefined,
+        fromDate: range?.fromDate,
+        toDate: range?.toDate,
+        limit: ROW_LIMIT
       })
     )
-  }, [search, status])
+  }, [search, status, customerId, period])
 
   useEffect(() => {
     const timer = setTimeout(load, 200)
@@ -103,7 +125,17 @@ export default function Invoices(): JSX.Element {
       <div className="page-header">
         <div>
           <h2>Invoices</h2>
-          <p>{invoices.length} invoices</p>
+          <p>
+            {invoices.length === ROW_LIMIT ? `First ${ROW_LIMIT}` : invoices.length} invoices ·{' '}
+            {periodLabel(period)}
+            {invoices.length > 0 &&
+              ` · Rs. ${Math.round(
+                invoices
+                  .filter((i) => i.status !== 'cancelled')
+                  .reduce((sum, i) => sum + i.netTotal, 0)
+              ).toLocaleString('en-IN')}`}
+            {invoices.length === ROW_LIMIT && ' — narrow the period to see the rest'}
+          </p>
         </div>
         <div className="page-actions">
           <button className="primary" onClick={() => navigate('/invoices/new')}>
@@ -127,6 +159,8 @@ export default function Invoices(): JSX.Element {
             </option>
           ))}
         </select>
+        <CustomerFilter customers={customers} value={customerId} onChange={setCustomerId} />
+        <PeriodFilter value={period} onChange={setPeriod} />
       </div>
 
       <div className="card">

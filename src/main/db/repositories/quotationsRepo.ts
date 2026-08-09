@@ -92,15 +92,46 @@ function getItems(db: Database.Database, quotationId: number): LineItem[] {
   return rows.map(toLineItem)
 }
 
-export function listQuotations(db: Database.Database, search?: string): Quotation[] {
-  const rows = search
-    ? (db
-        .prepare(
-          `SELECT * FROM quotations WHERE customer_name LIKE @q OR quotation_no LIKE @q
-           ORDER BY id DESC`
-        )
-        .all({ q: `%${search}%` }) as QuotationRow[])
-    : (db.prepare('SELECT * FROM quotations ORDER BY id DESC').all() as QuotationRow[])
+export interface QuotationFilters {
+  search?: string
+  status?: DocStatus
+  customerId?: number
+  fromDate?: string
+  toDate?: string
+}
+
+export function listQuotations(
+  db: Database.Database,
+  filters: QuotationFilters = {}
+): Quotation[] {
+  const clauses: string[] = []
+  const params: Record<string, unknown> = {}
+
+  if (filters.search) {
+    clauses.push('(customer_name LIKE @search OR quotation_no LIKE @search)')
+    params.search = `%${filters.search}%`
+  }
+  if (filters.status) {
+    clauses.push('status = @status')
+    params.status = filters.status
+  }
+  if (filters.customerId) {
+    clauses.push('customer_id = @customerId')
+    params.customerId = filters.customerId
+  }
+  if (filters.fromDate) {
+    clauses.push('quotation_date >= @fromDate')
+    params.fromDate = filters.fromDate
+  }
+  if (filters.toDate) {
+    clauses.push('quotation_date <= @toDate')
+    params.toDate = filters.toDate
+  }
+
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
+  const rows = db
+    .prepare(`SELECT * FROM quotations ${where} ORDER BY id DESC`)
+    .all(params) as QuotationRow[]
   return rows.map((row) => toQuotation(row, []))
 }
 

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { Quotation } from '@shared/types'
+import type { Customer, Quotation } from '@shared/types'
 import { Modal } from '../components/Modal'
+import { CustomerFilter } from '../components/CustomerFilter'
+import {
+  PeriodFilter,
+  defaultPeriod,
+  periodLabel,
+  periodRange,
+  type PeriodValue
+} from '../components/PeriodFilter'
 import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
 import { formatCurrency, formatDate } from '../lib/format'
@@ -11,12 +19,27 @@ export default function Quotations(): JSX.Element {
   const navigate = useNavigate()
   const [quotations, setQuotations] = useState<Quotation[]>([])
   const [search, setSearch] = useState('')
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [customerId, setCustomerId] = useState<number | null>(null)
+  const [period, setPeriod] = useState<PeriodValue>(defaultPeriod)
   const [emailing, setEmailing] = useState<{ quotation: Quotation; to: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    window.api.customers.list().then(setCustomers)
+  }, [])
+
   const load = useCallback(async () => {
-    setQuotations(await window.api.quotations.list(search || undefined))
-  }, [search])
+    const range = periodRange(period)
+    setQuotations(
+      await window.api.quotations.list({
+        search: search || undefined,
+        customerId: customerId ?? undefined,
+        fromDate: range?.fromDate,
+        toDate: range?.toDate
+      })
+    )
+  }, [search, customerId, period])
 
   useEffect(() => {
     const timer = setTimeout(load, 200)
@@ -95,7 +118,9 @@ export default function Quotations(): JSX.Element {
       <div className="page-header">
         <div>
           <h2>Quotations</h2>
-          <p>{quotations.length} quotations</p>
+          <p>
+            {quotations.length} quotations · {periodLabel(period)}
+          </p>
         </div>
         <div className="page-actions">
           <button className="primary" onClick={() => navigate('/quotations/new')}>
@@ -111,6 +136,8 @@ export default function Quotations(): JSX.Element {
           onChange={(event) => setSearch(event.target.value)}
           style={{ minWidth: 320 }}
         />
+        <CustomerFilter customers={customers} value={customerId} onChange={setCustomerId} />
+        <PeriodFilter value={period} onChange={setPeriod} />
       </div>
 
       <div className="card">

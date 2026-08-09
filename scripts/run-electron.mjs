@@ -34,7 +34,9 @@ await build({
   platform: 'node',
   format: 'cjs',
   target: 'node20',
-  external: ['electron', 'better-sqlite3'],
+  // Native modules and packages that misbehave when bundled must be loaded
+  // from node_modules at runtime, exactly as the real app loads them.
+  external: ['electron', 'better-sqlite3', 'electron-updater'],
   alias: { '@shared': path.resolve('src/shared') },
   logLevel: 'warning'
 })

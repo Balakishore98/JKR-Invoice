@@ -1,8 +1,17 @@
 import { app, BrowserWindow } from 'electron'
-import electronUpdater from 'electron-updater'
+import * as electronUpdaterNamespace from 'electron-updater'
+import type { AppUpdater } from 'electron-updater'
 import type { UpdateStatus } from '@shared/types'
 
-const { autoUpdater } = electronUpdater
+// electron-updater is CommonJS. Depending on how a bundler applies interop it
+// surfaces either as the namespace itself or under `.default`, so accept both
+// rather than depending on one tool's behaviour.
+const updaterModule = (
+  (electronUpdaterNamespace as unknown as { default?: typeof electronUpdaterNamespace }).default ??
+  electronUpdaterNamespace
+) as typeof electronUpdaterNamespace
+
+const autoUpdater: AppUpdater = updaterModule.autoUpdater
 
 /**
  * In-app updates via GitHub Releases.

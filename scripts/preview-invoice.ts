@@ -25,7 +25,9 @@ async function main(): Promise<void> {
   const { getInvoice, getInvoiceByNo, listInvoices } = await import(
     '../src/main/db/repositories/invoicesRepo'
   )
-  const { getSettings } = await import('../src/main/db/repositories/settingsRepo')
+  const { getSettings, getBrandImageDataUri } = await import(
+    '../src/main/db/repositories/settingsRepo'
+  )
   const { renderInvoiceHtml } = await import('../src/main/services/documentTemplate')
 
   const db = getDb()
@@ -49,7 +51,12 @@ async function main(): Promise<void> {
       ` (${invoice.items.length} line items)`
   )
 
-  const html = renderInvoiceHtml(invoice, getSettings(db))
+  // Same images the app uses, so the preview shows the real signature and QR.
+  const html = renderInvoiceHtml(invoice, getSettings(db), {
+    logo: getBrandImageDataUri(db, 'logo'),
+    signature: getBrandImageDataUri(db, 'signature'),
+    upiQr: getBrandImageDataUri(db, 'upiQr')
+  })
 
   const win = new BrowserWindow({
     show: false,
