@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {
+  BackupStatus,
   BrandImageKind,
   BrandImages,
   CompanySettings,
@@ -9,6 +10,7 @@ import type {
 import type { SettingsUpdateInput } from '@shared/api'
 import { useToast } from '../components/Toast'
 import { formatDate } from '../lib/format'
+import { Icon } from '../components/Icon'
 import { GST_STATES, stateNameForCode } from '../lib/gstStates'
 
 export default function Settings(): JSX.Element {
@@ -20,6 +22,7 @@ export default function Settings(): JSX.Element {
   const [sync, setSync] = useState<SyncStatus | null>(null)
   const [images, setImages] = useState<BrandImages>({ logo: null, signature: null, upiQr: null })
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
+  const [backup, setBackup] = useState<BackupStatus | null>(null)
   const [busy, setBusy] = useState(false)
 
   const refresh = async (): Promise<void> => {
@@ -46,10 +49,55 @@ export default function Settings(): JSX.Element {
       quotationPrefix: current.quotationPrefix,
       supabaseUrl: current.supabaseUrl,
       upiId: current.upiId,
+      autoBackup: current.autoBackup,
       showUpiOnInvoice: current.showUpiOnInvoice
     })
     setSync(await window.api.sync.status())
     setImages(await window.api.settings.getImages())
+    setBackup(await window.api.backup.status())
+  }
+
+  const backupNow = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const file = await window.api.backup.backupNow()
+      notify(`Backed up ${file.invoiceCount ?? '?'} invoices to ${file.name}`, 'success')
+      refresh()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Backup failed.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const chooseBackupFolder = async (): Promise<void> => {
+    const folder = await window.api.backup.chooseFolder()
+    if (folder) {
+      notify('Backup folder updated.', 'success')
+      refresh()
+    }
+  }
+
+  const restore = async (): Promise<void> => {
+    const picked = await window.api.backup.inspect()
+    if (!picked.file) {
+      if (picked.message !== 'Cancelled.') notify(picked.message, 'error')
+      return
+    }
+    if (!picked.ok) {
+      notify(picked.message, 'error')
+      return
+    }
+    const warning = [
+      picked.message,
+      '',
+      'Restoring REPLACES everything currently in the app with the contents of this file.',
+      'Your current data is snapshotted first, so this can be undone.',
+      '',
+      'The app will close and reopen. Continue?'
+    ].join(String.fromCharCode(10))
+    if (!confirm(warning)) return
+    await window.api.backup.restore(picked.file)
   }
 
   const uploadImage = async (kind: BrandImageKind): Promise<void> => {
@@ -440,6 +488,131 @@ export default function Settings(): JSX.Element {
           </button>
           <button className="primary" onClick={saveGmail} disabled={busy || !gmailPassword}>
             Save Email Settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <div>
+            <p className="card-title">Backup &amp; Restore</p>
+            <p className="card-sub">
+              Your invoices live in a single file on this PC. Point this at a OneDrive, Google
+              Drive or Dropbox folder and every backup is copied off this machine automatically.
+            </p>
+          </div>
+          {backup && (
+            <button className="small" onClick={() => window.api.backup.revealFolder()}>
+              Open folder
+            </button>
+          )}
+        </div>
+
+        {backup && (
+          <>
+            <div className="stat-grid" style={{ marginBottom: 16 }}>
+              <div className="stat">
+                <span className="label">In the app now</span>
+                <span className="value" style={{ fontSize: 20 }}>
+                  {backup.liveInvoiceCount.toLocaleString('en-IN')}
+                </span>
+                <span className="sub">
+                  invoices &middot; {backup.liveCustomerCount.toLocaleString('en-IN')} customers
+                </span>
+              </div>
+              <div className="stat">
+                <span className="label">Last backup</span>
+                <span className="value" style={{ fontSize: 20 }}>
+                  {backup.lastBackupAt ? formatDate(backup.lastBackupAt) : 'Never'}
+                </span>
+                <span className="sub">
+                  {backup.lastBackupAt
+                    ? new Date(backup.lastBackupAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })
+                    : 'No backup has been taken yet'}
+                </span>
+              </div>
+              <div className="stat">
+                <span className="label">Snapshots kept</span>
+                <span className="value" style={{ fontSize: 20 }}>
+                  {backup.backups.length}
+                </span>
+                <span className="sub">Newest 30 are retained</span>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="field full">
+                <label>Backup folder</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input value={backup.folder} readOnly />
+                  <button onClick={chooseBackupFolder} style={{ flexShrink: 0 }}>
+                    Change
+                  </button>
+                </div>
+                <span className="hint">
+                  Choose a folder that syncs to the cloud &mdash; then a dead hard disk costs you
+                  nothing. Install the app on the new PC, press Restore, and pick the newest file.
+                </span>
+              </div>
+              <div className="field">
+                <label>Automatic backup</label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={draft.autoBackup ?? true}
+                    onChange={(e) => {
+                      patch({ autoBackup: e.target.checked })
+                      window.api.settings.update({ autoBackup: e.target.checked }).then(refresh)
+                    }}
+                  />
+                  <span>Back up on close and every few hours</span>
+                </label>
+              </div>
+            </div>
+
+            {backup.backups.length > 0 && (
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Backup file</th>
+                      <th>Taken</th>
+                      <th className="num">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {backup.backups.slice(0, 5).map((file) => (
+                      <tr key={file.path}>
+                        <td>{file.name}</td>
+                        <td className="cell-muted">
+                          {formatDate(file.takenAt)}{' '}
+                          {new Date(file.takenAt).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </td>
+                        <td className="num cell-muted">
+                          {(file.sizeBytes / 1024 / 1024).toFixed(1)} MB
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+
+        <div className="modal-actions">
+          <button onClick={restore} disabled={busy}>
+            Restore from backup&hellip;
+          </button>
+          <button className="primary" onClick={backupNow} disabled={busy}>
+            <Icon name="download" />
+            Back up now
           </button>
         </div>
       </div>

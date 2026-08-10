@@ -22,7 +22,9 @@
     "compare": "node scripts/run-electron.mjs scripts/legacy/compare-month.ts",
     "import:missing": "node scripts/run-electron.mjs scripts/import-missing.ts",
     "db:set-image": "cross-env ELECTRON_RUN_AS_NODE=1 electron scripts/set-brand-image.cjs",
-    "emails:find": "node scripts/run-electron.mjs scripts/find-customer-emails.ts"
+    "emails:find": "node scripts/run-electron.mjs scripts/find-customer-emails.ts",
+    "verify:backup": "node scripts/run-electron.mjs scripts/verify-backup.ts",
+    "backup:now": "node scripts/run-electron.mjs scripts/backup-now.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

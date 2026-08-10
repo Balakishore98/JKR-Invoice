@@ -36,6 +36,9 @@ interface SettingsRow {
   upi_qr_image: Buffer | null
   upi_id: string | null
   show_upi_on_invoice: number
+  backup_folder: string | null
+  auto_backup: number
+  last_backup_at: string | null
 }
 
 /** Images the user can upload in Settings, stored as BLOBs so they travel with backups. */
@@ -79,8 +82,15 @@ function toCompanySettings(row: SettingsRow): CompanySettings {
     showUpiOnInvoice: !!row.show_upi_on_invoice,
     hasLogoImage: !!row.logo_image,
     hasSignatureImage: !!row.signature_image,
-    hasUpiQrImage: !!row.upi_qr_image
+    hasUpiQrImage: !!row.upi_qr_image,
+    backupFolder: row.backup_folder,
+    autoBackup: !!row.auto_backup,
+    lastBackupAt: row.last_backup_at
   }
+}
+
+export function setLastBackupAt(db: Database.Database, iso: string): void {
+  db.prepare('UPDATE company_settings SET last_backup_at = ? WHERE id = 1').run(iso)
 }
 
 /** Returns the stored image as a data URI, or null when nothing is uploaded. */
@@ -133,7 +143,9 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   gmailAddress: 'gmail_address',
   supabaseUrl: 'supabase_url',
   upiId: 'upi_id',
-  showUpiOnInvoice: 'show_upi_on_invoice'
+  showUpiOnInvoice: 'show_upi_on_invoice',
+  backupFolder: 'backup_folder',
+  autoBackup: 'auto_backup'
 }
 
 export function updateSettings(db: Database.Database, input: SettingsUpdateInput): CompanySettings {

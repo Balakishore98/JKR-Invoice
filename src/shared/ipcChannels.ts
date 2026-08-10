@@ -50,6 +50,13 @@ export const IPC = {
   reportsExport: 'reports:export',
   reportsInvoiceRegister: 'reports:invoiceRegister',
 
+  backupStatus: 'backup:status',
+  backupChooseFolder: 'backup:chooseFolder',
+  backupNow: 'backup:now',
+  backupInspect: 'backup:inspect',
+  backupRestore: 'backup:restore',
+  backupReveal: 'backup:reveal',
+
   updateStatus: 'update:getStatus',
   updateCheck: 'update:check',
   updateDownload: 'update:download',

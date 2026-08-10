@@ -30,6 +30,27 @@ export interface CompanySettings {
   hasLogoImage: boolean
   hasSignatureImage: boolean
   hasUpiQrImage: boolean
+  backupFolder: string | null
+  autoBackup: boolean
+  lastBackupAt: string | null
+}
+
+export interface BackupFile {
+  path: string
+  name: string
+  sizeBytes: number
+  takenAt: string
+  invoiceCount: number | null
+}
+
+export interface BackupStatus {
+  folder: string
+  autoBackup: boolean
+  lastBackupAt: string | null
+  backups: BackupFile[]
+  /** Row counts in the live database, so a backup can be sanity-checked. */
+  liveInvoiceCount: number
+  liveCustomerCount: number
 }
 
 /** Images the user uploads in Settings and that appear on printed documents. */

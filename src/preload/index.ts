@@ -64,6 +64,14 @@ const api: JkrApi = {
     status: () => ipcRenderer.invoke(IPC.syncStatus),
     now: () => ipcRenderer.invoke(IPC.syncNow)
   },
+  backup: {
+    status: () => ipcRenderer.invoke(IPC.backupStatus),
+    chooseFolder: () => ipcRenderer.invoke(IPC.backupChooseFolder),
+    backupNow: () => ipcRenderer.invoke(IPC.backupNow),
+    inspect: () => ipcRenderer.invoke(IPC.backupInspect),
+    restore: (file) => ipcRenderer.invoke(IPC.backupRestore, file),
+    revealFolder: () => ipcRenderer.invoke(IPC.backupReveal)
+  },
   updates: {
     status: () => ipcRenderer.invoke(IPC.updateStatus),
     check: () => ipcRenderer.invoke(IPC.updateCheck),

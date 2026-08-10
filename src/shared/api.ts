@@ -1,4 +1,6 @@
 import type {
+  BackupFile,
+  BackupStatus,
   BrandImageKind,
   BrandImages,
   CompanySettings,
@@ -79,6 +81,8 @@ export interface SettingsUpdateInput {
   supabaseUrl?: string | null
   upiId?: string | null
   showUpiOnInvoice?: boolean
+  backupFolder?: string | null
+  autoBackup?: boolean
 }
 
 export interface QuotationFilters {
@@ -224,6 +228,16 @@ export interface JkrApi {
   sync: {
     status(): Promise<SyncStatus>
     now(): Promise<{ synced: number; error: string | null }>
+  }
+  backup: {
+    status(): Promise<BackupStatus>
+    chooseFolder(): Promise<string | null>
+    backupNow(): Promise<BackupFile>
+    /** Opens a file picker and reports what the chosen file contains. */
+    inspect(): Promise<{ ok: boolean; message: string; file?: string }>
+    /** Replaces the live database and relaunches the app. */
+    restore(file: string): Promise<void>
+    revealFolder(): Promise<void>
   }
   updates: {
     status(): Promise<UpdateStatus>

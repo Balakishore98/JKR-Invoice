@@ -142,7 +142,40 @@ The installed database lives at:
 
 Copy that file somewhere safe to take a manual backup.
 
-## Cloud backup (optional)
+## Backup and restore — read this first
+
+The invoices live in a **single file on one PC**. Installing the app elsewhere
+gives an empty database; the installer carries the program, never the data.
+
+**Settings → Backup & Restore** protects against that:
+
+1. Press **Change** and pick a folder inside OneDrive, Google Drive or Dropbox.
+2. Leave **Automatic backup** on. A snapshot is written shortly after launch,
+   every few hours, and once more on close. The newest 30 are kept.
+3. Whatever cloud client owns that folder copies each snapshot off the machine.
+
+Snapshots are written with SQLite's `VACUUM INTO`, so they are consistent even
+while the app is in use — a plain file copy can catch the database mid-write or
+miss data still sitting in the write-ahead log.
+
+### Moving to another PC, or recovering from a dead one
+
+1. Install the app on the new machine.
+2. **Settings → Backup & Restore → Restore from backup…**
+3. Pick the newest `jkr-billing-backup-*.sqlite3`.
+
+Everything returns: invoices, line items, customers, the HSN catalog, the logo,
+signature and UPI QR, and the invoice counter. Restore refuses any file that is
+not a JKR database, and snapshots the current data first, so restoring the wrong
+file is recoverable.
+
+`npm run verify:backup` proves it: it backs up a copy of the real database,
+deletes it, restores it, and checks every table and a spot-check invoice came
+back identical. An untested backup is not a backup.
+
+From the command line: `npm run backup:now -- --folder "D:/OneDrive/JKR Backups"`.
+
+## Cloud sync (optional)
 
 1. In the Supabase dashboard open **SQL Editor** and run `supabase/schema.sql`.
 2. In the app go to **Settings → Cloud Backup**, paste the project URL and the

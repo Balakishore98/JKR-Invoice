@@ -6,8 +6,11 @@ import { getSettings } from './db/repositories/settingsRepo'
 import { registerAllIpcHandlers } from './ipc'
 import { flushOutbox } from './services/sync'
 import { initUpdater, scheduleStartupCheck } from './services/updater'
+import { runBackup } from './ipc/backup'
 
 const SYNC_INTERVAL_MS = 60_000
+const BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000
+const BACKUP_MIN_GAP_MS = 60 * 60 * 1000
 
 function createMainWindow(): void {
   // The window title follows the company name in Settings, so renaming the
@@ -70,6 +73,23 @@ app.whenReady().then(() => {
     })
   }, SYNC_INTERVAL_MS)
 
+  // A backup shortly after launch means a machine that is only ever turned on
+  // briefly still gets one, and then periodically while it stays open.
+  const backupIfDue = (): void => {
+    try {
+      const settings = getSettings(db)
+      if (!settings.autoBackup) return
+      const last = settings.lastBackupAt ? Date.parse(settings.lastBackupAt) : 0
+      if (Date.now() - last < BACKUP_MIN_GAP_MS) return
+      runBackup(db)
+    } catch {
+      // A failing backup must never stop the user from invoicing. The Settings
+      // screen shows when the last successful one was taken.
+    }
+  }
+  setTimeout(backupIfDue, 20_000)
+  setInterval(backupIfDue, BACKUP_INTERVAL_MS)
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
   })
@@ -77,6 +97,14 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    // One last snapshot on the way out, so the newest invoices of the day are
+    // captured even if the machine is switched off straight after.
+    try {
+      const db = getDb()
+      if (getSettings(db).autoBackup) runBackup(db)
+    } catch {
+      // Never block shutdown on a backup.
+    }
     closeDb()
     app.quit()
   }
