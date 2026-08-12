@@ -10,16 +10,24 @@
  * lost when a loose "P.O." test matched the "PO" inside a customer's address
  * ("OPP. TRAFFIC POLICE STATION") and skipped the row holding the date.
  */
-import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { readWorkbook } from './legacy/readSheet'
 import { parseInvoiceSheet } from './legacy/parseInvoiceSheet'
 import { calculateTax, round2 } from '../src/shared/taxCalc'
 import { amountToWords } from '../src/main/services/numberToWords'
+import { quit } from './quit'
 
 const dryRun = process.argv.includes('--dry-run')
-const SOURCE_DIR = 'D:\\Softwares\\JKR Billing Software\\jkr'
+
+// The Dropbox folder is the one the staff actually work in, from whichever PC
+// they happen to be at. Any copy of it on a local drive goes stale within days
+// and silently hides new invoices, so it is never the default.
+const sourceFlag = process.argv.indexOf('--source')
+const SOURCE_DIR =
+  sourceFlag >= 0 && process.argv[sourceFlag + 1]
+    ? process.argv[sourceFlag + 1]!
+    : path.join(process.env.USERPROFILE ?? 'C:\\Users\\Balakishore', 'Dropbox', 'jkr')
 const COMPANY_STATE_CODE = '33'
 const GST_RATE = 18
 
@@ -248,8 +256,8 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => app.exit(0))
+  .then(() => quit(0))
   .catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })

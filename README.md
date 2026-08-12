@@ -94,10 +94,16 @@ npm run migrate:legacy -- --dry-run    # report only, writes nothing
 npm run migrate:legacy                 # perform the import
 ```
 
-This walks the `jkr/` folder, parses every per-invoice sheet, and loads customers,
-the HSN/product catalog and the full invoice history into the local database. It
-then checks every imported invoice against the yearly `SALES' …` registers and
-writes `data/migration-report.json`.
+This walks the Excel archive, parses every per-invoice sheet, and loads
+customers, the HSN/product catalog and the full invoice history into the local
+database. It then checks every imported invoice against the yearly `SALES' …`
+registers and writes `data/migration-report.json`.
+
+**The source is `%USERPROFILE%\Dropbox\jkr` by default, and it must stay that
+way.** The staff bill from whichever PC they are at and save into Dropbox, so
+only the synced folder is ever current. A local copy of it looks identical and
+goes stale within days: one such copy was five days behind and silently hid
+invoice #6194. Override with `--source "<path>"` only for a one-off.
 
 The parser locates fields by their **label text** rather than fixed cell
 coordinates, because the layout drifts across the eight years of files.
@@ -142,17 +148,44 @@ The installed database lives at:
 
 Copy that file somewhere safe to take a manual backup.
 
-## Backup and restore — read this first
+## Only one PC creates invoices
 
-The invoices live in a **single file on one PC**. Installing the app elsewhere
-gives an empty database; the installer carries the program, never the data.
+The database is a **single file on one PC**. That machine is the billing
+machine. Other PCs may install the app to look things up, but must not raise
+invoices, for one reason:
 
-**Settings → Backup & Restore** protects against that:
+> Each installation numbers invoices from **its own** copy of the database. Two
+> PCs billing on the same day both issue #6195, to different customers. There
+> is no merge that fixes that afterwards — one of the two invoices has already
+> gone out.
 
-1. Press **Change** and pick a folder inside OneDrive, Google Drive or Dropbox.
+The same trap in a worse form: **never put `jkr-billing.sqlite3` itself inside
+Dropbox.** Dropbox has no file locking and syncs whole files on a delay, so two
+machines writing to it corrupts the database rather than sharing it. Dropbox is
+for the *backups* — read-only snapshots, one per file, which is exactly the
+shape a sync client handles safely.
+
+If genuine simultaneous billing from several PCs is ever needed, that is a
+shared-server change (the Supabase schema in `supabase/` is the starting
+point), not a folder-sharing change.
+
+## Backup and restore
+
+Backups go to **Dropbox** automatically. On first launch the app finds the
+Dropbox folder by reading Dropbox's own `info.json` — so it works under any
+Windows account, on any of the PCs — and writes to:
+
+```
+<Dropbox>\JKR Billing Backups\
+```
+
+**Settings → Backup & Restore** shows it and can change it:
+
+1. **Change** picks a different folder (OneDrive or Google Drive work equally
+   well — anything a sync client watches).
 2. Leave **Automatic backup** on. A snapshot is written shortly after launch,
    every few hours, and once more on close. The newest 30 are kept.
-3. Whatever cloud client owns that folder copies each snapshot off the machine.
+3. The cloud client copies each snapshot off the machine.
 
 Snapshots are written with SQLite's `VACUUM INTO`, so they are consistent even
 while the app is in use — a plain file copy can catch the database mid-write or
@@ -160,9 +193,11 @@ miss data still sitting in the write-ahead log.
 
 ### Moving to another PC, or recovering from a dead one
 
-1. Install the app on the new machine.
+1. Install the app on the new machine. It opens with the history baked into the
+   installer (see below), which may be months old.
 2. **Settings → Backup & Restore → Restore from backup…**
-3. Pick the newest `jkr-billing-backup-*.sqlite3`.
+3. Pick the newest `jkr-billing-backup-*.sqlite3` from Dropbox. This is the step
+   that brings back everything billed since the installer was built.
 
 Everything returns: invoices, line items, customers, the HSN catalog, the logo,
 signature and UPI QR, and the invoice counter. Restore refuses any file that is
@@ -174,6 +209,28 @@ deletes it, restores it, and checks every table and a spot-check invoice came
 back identical. An untested backup is not a backup.
 
 From the command line: `npm run backup:now -- --folder "D:/OneDrive/JKR Backups"`.
+
+## Shipping the history inside the installer
+
+The installer carries a copy of the database, so a fresh install on a new PC
+opens with the full history instead of an empty ledger:
+
+```bash
+npm run seed:make      # bake the current records into resources/seed.sqlite3
+npm run verify:seed    # prove a fresh install gets them, and an existing one is untouched
+npm run build:win
+```
+
+`seed:make` strips everything tied to the build machine before packing: the
+Gmail App Password and Supabase key (both encrypted with *this* Windows
+account's key, so useless elsewhere and not something to distribute) and the
+local backup folder path. Re-run it before each release, or the installer ships
+stale records.
+
+The seed is only laid down when **no database exists yet**, so it can never
+overwrite data on a machine already in use. `resources/seed.sqlite3` is
+gitignored along with every other `*.sqlite3` — the history is company data and
+does not belong in the repository.
 
 ## Cloud sync (optional)
 

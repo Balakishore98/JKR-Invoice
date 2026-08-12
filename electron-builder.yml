@@ -15,11 +15,17 @@ files:
 asarUnpack:
   - '**/node_modules/better-sqlite3/**'
 
-# The logo is read from disk at runtime and inlined into invoice PDFs, so it
-# ships alongside the app rather than inside the asar archive.
+# logo.png is read from disk at runtime and inlined into invoice PDFs.
+# seed.sqlite3 is the company's records, laid down on first run so a fresh
+# install opens with the full history instead of an empty ledger. A filter is
+# used rather than two `from:` entries so a missing seed is skipped quietly
+# instead of failing the build.
 extraResources:
-  - from: resources/logo.png
-    to: logo.png
+  - from: resources
+    to: .
+    filter:
+      - logo.png
+      - seed.sqlite3
 
 win:
   icon: build/icon.png

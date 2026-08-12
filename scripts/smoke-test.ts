@@ -11,6 +11,7 @@ import { app } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { quit } from './quit'
 
 const tmpDb = path.join(os.tmpdir(), `jkr-smoke-${process.pid}.sqlite3`)
 process.env.JKR_DB_PATH = tmpDb
@@ -188,5 +189,5 @@ app.whenReady().then(async () => {
   log(failures === 0 ? '\nAll smoke checks passed.' : `\n${failures} check(s) FAILED.`)
   fs.mkdirSync(path.dirname(RESULTS_PATH), { recursive: true })
   fs.writeFileSync(RESULTS_PATH, lines.join('\n'), 'utf-8')
-  app.exit(failures === 0 ? 0 : 1)
+  quit(failures === 0 ? 0 : 1)
 })

@@ -7,10 +7,10 @@
  * every table came back with the same row counts and the same spot-check
  * invoice. Untested backups are worthless — this is the test.
  */
-import { app } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { quit } from './quit'
 
 let failures = 0
 function check(label: string, condition: boolean, detail = ''): void {
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   const source = fs.existsSync(live) ? live : path.join(process.cwd(), 'data', 'jkr-billing.sqlite3')
   if (!fs.existsSync(source)) {
     console.log('No database found to test against.')
-    app.exit(1)
+    quit(1)
     return
   }
 
@@ -139,8 +139,8 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => app.exit(failures === 0 ? 0 : 1))
+  .then(() => quit(failures === 0 ? 0 : 1))
   .catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })

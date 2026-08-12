@@ -25,10 +25,12 @@ import { parseAddressBook, parseHsnTable, type ParsedContact } from './legacy/pa
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
 const sourceIndex = args.indexOf('--source')
+// The Dropbox folder, not a local copy of it: the staff save from whichever
+// PC they are at, so only the synced folder is ever current.
 const SOURCE_DIR =
   sourceIndex >= 0 && args[sourceIndex + 1]
     ? args[sourceIndex + 1]!
-    : 'D:\\Softwares\\JKR Billing Software\\jkr'
+    : path.join(process.env.USERPROFILE ?? 'C:\\Users\\Balakishore', 'Dropbox', 'jkr')
 
 const COMPANY_STATE_CODE = '33'
 const GST_RATE = 18

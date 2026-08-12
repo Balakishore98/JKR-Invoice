@@ -17,6 +17,22 @@ function isPackagedElectron(): boolean {
   }
 }
 
+/**
+ * A database shipped inside the installer. On a machine that has never run the
+ * app, it is copied into place so a fresh install opens with the company's
+ * existing records rather than an empty ledger.
+ *
+ * Only the packaged app seeds, plus an explicit opt-in for the verification
+ * script. Seeding whenever a `resources/seed.sqlite3` happened to be lying
+ * around also filled the smoke test's throwaway database with 2,097 real
+ * invoices, so its "fresh install" assertions failed — and any script that
+ * points JKR_DB_PATH at a new file would have been silently pre-populated.
+ */
+function seedDatabasePath(): string | null {
+  if (process.env.JKR_SEED_PATH) return process.env.JKR_SEED_PATH
+  return isPackagedElectron() ? path.join(process.resourcesPath, 'seed.sqlite3') : null
+}
+
 export function resolveDbPath(): string {
   if (process.env.JKR_DB_PATH) return process.env.JKR_DB_PATH
   if (isPackagedElectron()) {
@@ -35,6 +51,20 @@ export function getDb(): Database.Database {
 
   const dbPath = resolveDbPath()
   fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+
+  // First run on this machine: lay down the bundled records. Guarded on the
+  // file being absent, so it can never overwrite data already in use.
+  if (!fs.existsSync(dbPath)) {
+    const seed = seedDatabasePath()
+    if (seed && fs.existsSync(seed)) {
+      try {
+        fs.copyFileSync(seed, dbPath)
+      } catch {
+        // A failed seed just means starting empty, which is recoverable via
+        // Settings -> Restore. Failing to launch would not be.
+      }
+    }
+  }
 
   db = new Database(dbPath)
   db.pragma('journal_mode = WAL')

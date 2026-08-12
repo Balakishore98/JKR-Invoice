@@ -4,11 +4,11 @@
  *
  *   npm run compare -- "<path to xlsx>" 2026-07
  */
-import { app } from 'electron'
 import path from 'node:path'
 import { readWorkbook } from './readSheet'
 import { parseInvoiceSheet } from './parseInvoiceSheet'
 import fs from 'node:fs'
+import { quit } from '../quit'
 
 const file = process.argv.find((a) => a.toLowerCase().endsWith('.xlsx'))
 const month = process.argv.find((a) => /^\d{4}-\d{2}$/.test(a))
@@ -175,8 +175,8 @@ async function main(): Promise<void> {
 // Runs inside Electron (better-sqlite3 is built against its ABI), so the
 // process must be told to exit or it lingers with no window.
 main()
-  .then(() => app.exit(0))
+  .then(() => quit(0))
   .catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })

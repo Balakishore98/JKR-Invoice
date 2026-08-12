@@ -10,6 +10,7 @@
 import { app, BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { quit } from './quit'
 
 const PAGES = ['dashboard', 'invoices', 'reports', 'settings', 'invoices/new']
 
@@ -42,7 +43,7 @@ async function main(): Promise<void> {
   const indexHtml = path.join(process.cwd(), 'out', 'renderer', 'index.html')
   if (!fs.existsSync(indexHtml)) {
     console.error('Renderer build not found — run `npm run build` first.')
-    app.exit(1)
+    quit(1)
     return
   }
 
@@ -114,12 +115,12 @@ async function main(): Promise<void> {
   }
 
   win.destroy()
-  app.exit(0)
+  quit(0)
 }
 
 app.whenReady().then(() =>
   main().catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })
 )

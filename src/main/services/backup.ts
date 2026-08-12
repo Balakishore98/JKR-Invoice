@@ -192,7 +192,48 @@ export function restoreBackup(file: string): { replacedFrom: string } {
   return { replacedFrom: safety }
 }
 
-/** Default location when none is set: a folder beside the database. */
+/**
+ * Where Dropbox keeps its folder on this machine.
+ *
+ * Read from Dropbox's own `info.json` rather than assuming `%USERPROFILE%\
+ * Dropbox`: staff run this on several PCs under different Windows accounts,
+ * and a personal/business install can put the folder anywhere.
+ */
+export function detectDropboxFolder(): string | null {
+  const candidates = [
+    path.join(process.env.LOCALAPPDATA ?? '', 'Dropbox', 'info.json'),
+    path.join(process.env.APPDATA ?? '', 'Dropbox', 'info.json')
+  ]
+
+  for (const info of candidates) {
+    try {
+      if (!fs.existsSync(info)) continue
+      const parsed = JSON.parse(fs.readFileSync(info, 'utf8')) as Record<
+        string,
+        { path?: string } | undefined
+      >
+      for (const account of ['business', 'personal']) {
+        const root = parsed[account]?.path
+        if (root && fs.existsSync(root)) return root
+      }
+    } catch {
+      // A malformed info.json just means falling through to the guess below.
+    }
+  }
+
+  const guess = path.join(process.env.USERPROFILE ?? '', 'Dropbox')
+  return fs.existsSync(guess) ? guess : null
+}
+
+/**
+ * Default location when none is set.
+ *
+ * Dropbox is preferred because it is already the company's shared folder and
+ * is reachable from every PC they work on — a backup sitting beside the
+ * database on one machine is lost with that machine.
+ */
 export function defaultBackupFolder(): string {
+  const dropbox = detectDropboxFolder()
+  if (dropbox) return path.join(dropbox, 'JKR Billing Backups')
   return path.join(path.dirname(resolveDbPath()), 'backups')
 }

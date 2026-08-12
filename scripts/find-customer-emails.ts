@@ -9,10 +9,10 @@
  * in the sheet. Ambiguous hits are reported, never guessed at, because sending
  * an invoice to the wrong company is worse than sending none.
  */
-import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { readWorkbook, cell, text } from './legacy/readSheet'
+import { quit } from './quit'
 
 const dryRun = process.argv.includes('--dry-run')
 const SOURCE_DIR = 'D:\\Softwares\\JKR Billing Software\\jkr'
@@ -212,8 +212,8 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => app.exit(0))
+  .then(() => quit(0))
   .catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })

@@ -10,6 +10,7 @@
 import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { quit } from './quit'
 
 async function main(): Promise<void> {
   const installed = path.join(
@@ -53,8 +54,8 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => app.exit(0))
+  .then(() => quit(0))
   .catch((error) => {
     console.error(error)
-    app.exit(1)
+    quit(1)
   })
