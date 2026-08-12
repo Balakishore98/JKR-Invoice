@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type {
   BackupStatus,
+  ExcelImportStatus,
+  ImportResult,
   BrandImageKind,
   BrandImages,
   CompanySettings,
@@ -23,6 +25,8 @@ export default function Settings(): JSX.Element {
   const [images, setImages] = useState<BrandImages>({ logo: null, signature: null, upiQr: null })
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const [backup, setBackup] = useState<BackupStatus | null>(null)
+  const [excel, setExcel] = useState<ExcelImportStatus | null>(null)
+  const [lastImport, setLastImport] = useState<ImportResult | null>(null)
   const [busy, setBusy] = useState(false)
 
   const refresh = async (): Promise<void> => {
@@ -55,6 +59,7 @@ export default function Settings(): JSX.Element {
     setSync(await window.api.sync.status())
     setImages(await window.api.settings.getImages())
     setBackup(await window.api.backup.status())
+    setExcel(await window.api.excelImport.status())
   }
 
   const backupNow = async (): Promise<void> => {
@@ -67,6 +72,29 @@ export default function Settings(): JSX.Element {
       notify(error instanceof Error ? error.message : 'Backup failed.', 'error')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const runExcelImport = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const result = await window.api.excelImport.run()
+      setLastImport(result)
+      notify(result.message, result.ok ? 'success' : 'error')
+      refresh()
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not read the Excel folder.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const chooseExcelFolder = async (): Promise<void> => {
+    const folder = await window.api.excelImport.chooseFolder()
+    if (folder) {
+      notify('Excel folder updated.', 'success')
+      setLastImport(null)
+      refresh()
     }
   }
 
@@ -488,6 +516,147 @@ export default function Settings(): JSX.Element {
           </button>
           <button className="primary" onClick={saveGmail} disabled={busy || !gmailPassword}>
             Save Email Settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <div>
+            <p className="card-title">Import from Excel</p>
+            <p className="card-sub">
+              For the changeover. While staff still bill in the Excel workbooks, the app reads
+              that folder and adds any invoice it does not already have &mdash; so reports here
+              stay in step with what was actually billed.
+            </p>
+          </div>
+          {excel?.folderExists && (
+            <button className="small" onClick={() => window.api.excelImport.revealFolder()}>
+              Open folder
+            </button>
+          )}
+        </div>
+
+        {excel && (
+          <>
+            {!excel.folderExists && (
+              <p className="callout warn">
+                The Excel folder was not found. If it lives in Dropbox, wait for it to finish
+                syncing on this PC, or press Change to pick it.
+              </p>
+            )}
+
+            <div className="form-grid">
+              <div className="field full">
+                <label>Excel invoice folder</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input value={excel.folder || 'Not set'} readOnly />
+                  <button onClick={chooseExcelFolder} style={{ flexShrink: 0 }}>
+                    Change
+                  </button>
+                </div>
+                <span className="hint">
+                  Point this at the shared Dropbox folder the workbooks are saved in, not a copy
+                  on this PC &mdash; a local copy goes stale within days and hides new invoices.
+                </span>
+              </div>
+              <div className="field">
+                <label>Automatic import</label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={excel.autoImport}
+                    onChange={(e) => {
+                      window.api.excelImport.setAuto(e.target.checked).then(refresh)
+                    }}
+                  />
+                  <span>Check the folder on launch and every 30 minutes</span>
+                </label>
+                <span className="hint">
+                  Turn this off once everyone has stopped using Excel.
+                </span>
+              </div>
+              <div className="field">
+                <label>Last checked</label>
+                <p className="static-value">
+                  {excel.lastImportAt ? formatDate(excel.lastImportAt) : 'Never'}
+                </p>
+              </div>
+            </div>
+
+            <p className="callout">
+              Invoices already in the app are never re-read or overwritten &mdash; those figures
+              were filed with GST. Only invoices missing from the app are added. While both
+              systems are in use, raise new bills in <strong>one place only</strong>, or the same
+              number goes to two customers.
+            </p>
+
+            {lastImport && (
+              <>
+                {lastImport.imported.length > 0 && (
+                  <div className="table-wrap" style={{ marginTop: 16 }}>
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th>Added</th>
+                          <th>Date</th>
+                          <th>Customer</th>
+                          <th className="num">Net</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lastImport.imported.map((row) => (
+                          <tr key={row.invoiceNo}>
+                            <td>#{row.invoiceNo}</td>
+                            <td className="cell-muted">{formatDate(row.date)}</td>
+                            <td>{row.customerName}</td>
+                            <td className="num">{row.netTotal.toLocaleString('en-IN')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {lastImport.skipped.length > 0 && (
+                  <div className="table-wrap" style={{ marginTop: 16 }}>
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th>Skipped</th>
+                          <th>Why</th>
+                          <th>Sheet</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lastImport.skipped.map((row) => (
+                          <tr key={`${row.file}-${row.sheet}-${row.invoiceNo}`}>
+                            <td>#{row.invoiceNo}</td>
+                            <td className="cell-muted">{row.reason}</td>
+                            <td className="cell-muted">{row.sheet}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 12 }}>
+                  Scanned {lastImport.filesScanned} workbook
+                  {lastImport.filesScanned === 1 ? '' : 's'}.
+                  {lastImport.counterMovedTo
+                    ? ` Next invoice number is now ${lastImport.counterMovedTo}.`
+                    : ''}
+                </p>
+              </>
+            )}
+          </>
+        )}
+
+        <div className="modal-actions">
+          <button className="primary" onClick={runExcelImport} disabled={busy}>
+            <Icon name="download" />
+            Check Excel folder now
           </button>
         </div>
       </div>

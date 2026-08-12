@@ -1,6 +1,8 @@
 import type {
   BackupFile,
   BackupStatus,
+  ExcelImportStatus,
+  ImportResult,
   BrandImageKind,
   BrandImages,
   CompanySettings,
@@ -83,6 +85,8 @@ export interface SettingsUpdateInput {
   showUpiOnInvoice?: boolean
   backupFolder?: string | null
   autoBackup?: boolean
+  excelFolder?: string | null
+  excelAutoImport?: boolean
 }
 
 export interface QuotationFilters {
@@ -237,6 +241,14 @@ export interface JkrApi {
     inspect(): Promise<{ ok: boolean; message: string; file?: string }>
     /** Replaces the live database and relaunches the app. */
     restore(file: string): Promise<void>
+    revealFolder(): Promise<void>
+  }
+  excelImport: {
+    status(): Promise<ExcelImportStatus>
+    chooseFolder(): Promise<string | null>
+    /** Scans the Excel folder and adds any invoice the database lacks. */
+    run(dryRun?: boolean): Promise<ImportResult>
+    setAuto(enabled: boolean): Promise<boolean>
     revealFolder(): Promise<void>
   }
   updates: {

@@ -7,10 +7,12 @@ import { registerAllIpcHandlers } from './ipc'
 import { flushOutbox } from './services/sync'
 import { initUpdater, scheduleStartupCheck } from './services/updater'
 import { runBackup } from './ipc/backup'
+import { runExcelImport } from './ipc/excelImport'
 
 const SYNC_INTERVAL_MS = 60_000
 const BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000
 const BACKUP_MIN_GAP_MS = 60 * 60 * 1000
+const EXCEL_IMPORT_INTERVAL_MS = 30 * 60 * 1000
 
 function createMainWindow(): void {
   // The window title follows the company name in Settings, so renaming the
@@ -89,6 +91,28 @@ app.whenReady().then(() => {
   }
   setTimeout(backupIfDue, 20_000)
   setInterval(backupIfDue, BACKUP_INTERVAL_MS)
+
+  // While the changeover lasts, staff still bill in Excel from other PCs. The
+  // scan pulls in anything new so this machine's reports do not quietly fall
+  // behind what was actually invoiced.
+  //
+  // Deliberately after the window is up and never awaited: reading a few
+  // hundred workbooks off a synced folder takes seconds, and nobody should
+  // wait on it to see the dashboard. It only ever adds invoices the database
+  // does not have, so a scan that overlaps with normal use is harmless.
+  const importIfEnabled = (): void => {
+    try {
+      if (!getSettings(db).excelAutoImport) return
+      runExcelImport(db).catch(() => {
+        // runExcelImport already swallows its own errors; this guards the
+        // promise itself so a rejection cannot take the process down.
+      })
+    } catch {
+      // Settings unreadable — nothing to do until the next tick.
+    }
+  }
+  setTimeout(importIfEnabled, 8_000)
+  setInterval(importIfEnabled, EXCEL_IMPORT_INTERVAL_MS)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

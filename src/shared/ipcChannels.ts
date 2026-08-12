@@ -56,6 +56,11 @@ export const IPC = {
   backupInspect: 'backup:inspect',
   backupRestore: 'backup:restore',
   backupReveal: 'backup:reveal',
+  excelImportStatus: 'excelImport:status',
+  excelImportChooseFolder: 'excelImport:chooseFolder',
+  excelImportRun: 'excelImport:run',
+  excelImportSetAuto: 'excelImport:setAuto',
+  excelImportReveal: 'excelImport:reveal',
 
   updateStatus: 'update:getStatus',
   updateCheck: 'update:check',

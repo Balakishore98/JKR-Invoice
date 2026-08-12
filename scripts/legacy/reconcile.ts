@@ -7,7 +7,7 @@
  */
 import path from 'node:path'
 import { getDb } from '../../src/main/db/client'
-import { readWorkbook, asDate, cell, num, text } from './readSheet'
+import { readWorkbook, asDate, cell, num, text } from '../../src/main/services/excel/readSheet'
 import fs from 'node:fs'
 
 const targetMonth = process.argv[2]

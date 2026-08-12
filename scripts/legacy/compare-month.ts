@@ -5,8 +5,8 @@
  *   npm run compare -- "<path to xlsx>" 2026-07
  */
 import path from 'node:path'
-import { readWorkbook } from './readSheet'
-import { parseInvoiceSheet } from './parseInvoiceSheet'
+import { readWorkbook } from '../../src/main/services/excel/readSheet'
+import { parseInvoiceSheet } from '../../src/main/services/excel/parseInvoiceSheet'
 import fs from 'node:fs'
 import { quit } from '../quit'
 

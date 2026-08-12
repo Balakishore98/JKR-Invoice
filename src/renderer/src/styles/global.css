@@ -514,6 +514,37 @@ th.nowrap {
   line-height: 1.45;
 }
 
+/* A short standing note inside a card: a rule that always applies, as opposed
+   to .hint which explains one field. `.warn` is for a condition the user has
+   to act on, such as a folder that is not reachable right now. */
+.callout {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--info-050);
+  border-left: 3px solid var(--info-700);
+  border-radius: var(--r-sm);
+  background: var(--info-050);
+  color: var(--ink-700);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.callout.warn {
+  border-color: var(--warn-050);
+  border-left-color: var(--warn-700);
+  background: var(--warn-050);
+  color: var(--warn-700);
+}
+
+/* A field that reports a value rather than accepting one, sized to sit level
+   with the inputs beside it. */
+.static-value {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  font-size: var(--text-base);
+  color: var(--ink-900);
+}
+
 .field.full {
   grid-column: 1 / -1;
 }

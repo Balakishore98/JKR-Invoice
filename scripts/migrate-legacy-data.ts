@@ -18,8 +18,8 @@ import path from 'node:path'
 import { getDb, resolveDbPath } from '../src/main/db/client'
 import { calculateTax, round2 } from '../src/shared/taxCalc'
 import { amountToWords } from '../src/main/services/numberToWords'
-import { readWorkbook, type Grid, asDate, cell, num, text } from './legacy/readSheet'
-import { parseInvoiceSheet, type ParsedInvoice } from './legacy/parseInvoiceSheet'
+import { readWorkbook, type Grid, asDate, cell, num, text } from '../src/main/services/excel/readSheet'
+import { parseInvoiceSheet, type ParsedInvoice } from '../src/main/services/excel/parseInvoiceSheet'
 import { parseAddressBook, parseHsnTable, type ParsedContact } from './legacy/parseAddressBook'
 
 const args = process.argv.slice(2)

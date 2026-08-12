@@ -8,6 +8,7 @@ import { registerReportsHandlers } from './reports'
 import { registerSyncHandlers } from './sync'
 import { registerUpdateHandlers } from './updates'
 import { registerBackupHandlers } from './backup'
+import { registerExcelImportHandlers } from './excelImport'
 
 export function registerAllIpcHandlers(db: Database.Database): void {
   registerSettingsHandlers(db)
@@ -19,4 +20,5 @@ export function registerAllIpcHandlers(db: Database.Database): void {
   registerSyncHandlers(db)
   registerUpdateHandlers()
   registerBackupHandlers(db)
+  registerExcelImportHandlers(db)
 }

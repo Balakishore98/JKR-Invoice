@@ -24,8 +24,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { readWorkbook } from './legacy/readSheet'
-import { parseInvoiceSheet } from './legacy/parseInvoiceSheet'
+import { readWorkbook } from '../src/main/services/excel/readSheet'
+import { parseInvoiceSheet } from '../src/main/services/excel/parseInvoiceSheet'
 import { calculateTax, round2 } from '../src/shared/taxCalc'
 import { amountToWords } from '../src/main/services/numberToWords'
 import { quit } from './quit'

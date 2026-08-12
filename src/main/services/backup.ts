@@ -226,14 +226,47 @@ export function detectDropboxFolder(): string | null {
 }
 
 /**
+ * Where Google Drive for desktop has mounted this account's Drive.
+ *
+ * Only the desktop client creates a real folder that files can be written to;
+ * a drive.google.com link is a web page, not somewhere the app can save. If
+ * the client is not installed this returns null and Dropbox is used instead.
+ */
+export function detectGoogleDriveFolder(): string | null {
+  // Named "My Drive" by the client regardless of the drive letter it picks,
+  // and the letter varies per machine depending on what is already taken.
+  const letters = 'GHIJKLMNOPQRSTUVWXYZ'.split('')
+  const candidates = [
+    path.join(process.env.USERPROFILE ?? '', 'My Drive'),
+    path.join(process.env.USERPROFILE ?? '', 'Google Drive'),
+    ...letters.flatMap((letter) => [`${letter}:\\My Drive`, `${letter}:\\Google Drive`])
+  ]
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) return candidate
+    } catch {
+      // A disconnected network or card reader letter throws on stat.
+    }
+  }
+  return null
+}
+
+/**
  * Default location when none is set.
  *
- * Dropbox is preferred because it is already the company's shared folder and
- * is reachable from every PC they work on — a backup sitting beside the
- * database on one machine is lost with that machine.
+ * Google Drive first, then Dropbox: both are reachable from every PC they work
+ * on, and a backup sitting beside the database on one machine is lost with
+ * that machine. Google Drive is preferred because Dropbox is on the 2 GB free
+ * tier and close to full — and a Dropbox that hits its limit stops syncing,
+ * which would take the shared Excel workflow down with it.
  */
 export function defaultBackupFolder(): string {
+  const googleDrive = detectGoogleDriveFolder()
+  if (googleDrive) return path.join(googleDrive, 'JKR Billing Backups')
+
   const dropbox = detectDropboxFolder()
   if (dropbox) return path.join(dropbox, 'JKR Billing Backups')
+
   return path.join(path.dirname(resolveDbPath()), 'backups')
 }

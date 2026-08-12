@@ -29,6 +29,13 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: 'company_settings', column: 'backup_folder', definition: 'TEXT' },
   { table: 'company_settings', column: 'auto_backup', definition: 'INTEGER NOT NULL DEFAULT 1' },
   { table: 'company_settings', column: 'last_backup_at', definition: 'TEXT' },
+  { table: 'company_settings', column: 'excel_folder', definition: 'TEXT' },
+  {
+    table: 'company_settings',
+    column: 'excel_auto_import',
+    definition: 'INTEGER NOT NULL DEFAULT 1'
+  },
+  { table: 'company_settings', column: 'last_excel_import_at', definition: 'TEXT' },
   { table: 'invoices', column: 'discount_amount', definition: 'REAL NOT NULL DEFAULT 0' },
   { table: 'invoices', column: 'taxable_value', definition: 'REAL NOT NULL DEFAULT 0' },
   { table: 'quotations', column: 'discount_amount', definition: 'REAL NOT NULL DEFAULT 0' },

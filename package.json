@@ -28,7 +28,8 @@
     "seed:make": "node scripts/run-electron.mjs scripts/make-seed.ts",
     "verify:seed": "node scripts/run-electron.mjs scripts/verify-seed.ts",
     "audit:dates": "node scripts/run-electron.mjs scripts/audit-dates.ts",
-    "repair:numbering": "node scripts/run-electron.mjs scripts/repair-numbering.ts"
+    "repair:numbering": "node scripts/run-electron.mjs scripts/repair-numbering.ts",
+    "verify:excel": "node scripts/run-electron.mjs scripts/verify-excel-import.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

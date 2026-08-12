@@ -33,6 +33,9 @@ export interface CompanySettings {
   backupFolder: string | null
   autoBackup: boolean
   lastBackupAt: string | null
+  excelFolder: string | null
+  excelAutoImport: boolean
+  lastExcelImportAt: string | null
 }
 
 export interface BackupFile {
@@ -51,6 +54,41 @@ export interface BackupStatus {
   /** Row counts in the live database, so a backup can be sanity-checked. */
   liveInvoiceCount: number
   liveCustomerCount: number
+}
+
+/** One invoice the Excel importer added. */
+export interface ImportedInvoice {
+  invoiceNo: number
+  date: string
+  customerName: string
+  netTotal: number
+  file: string
+  sheet: string
+}
+
+/** A sheet the importer deliberately declined, with the reason shown to the user. */
+export interface ImportSkip {
+  invoiceNo: number
+  reason: string
+  file: string
+  sheet: string
+}
+
+export interface ImportResult {
+  folder: string
+  ok: boolean
+  message: string
+  filesScanned: number
+  imported: ImportedInvoice[]
+  skipped: ImportSkip[]
+  counterMovedTo: number | null
+}
+
+export interface ExcelImportStatus {
+  folder: string
+  folderExists: boolean
+  autoImport: boolean
+  lastImportAt: string | null
 }
 
 /** Images the user uploads in Settings and that appear on printed documents. */

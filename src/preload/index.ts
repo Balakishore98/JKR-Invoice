@@ -72,6 +72,13 @@ const api: JkrApi = {
     restore: (file) => ipcRenderer.invoke(IPC.backupRestore, file),
     revealFolder: () => ipcRenderer.invoke(IPC.backupReveal)
   },
+  excelImport: {
+    status: () => ipcRenderer.invoke(IPC.excelImportStatus),
+    chooseFolder: () => ipcRenderer.invoke(IPC.excelImportChooseFolder),
+    run: (dryRun?: boolean) => ipcRenderer.invoke(IPC.excelImportRun, dryRun),
+    setAuto: (enabled: boolean) => ipcRenderer.invoke(IPC.excelImportSetAuto, enabled),
+    revealFolder: () => ipcRenderer.invoke(IPC.excelImportReveal)
+  },
   updates: {
     status: () => ipcRenderer.invoke(IPC.updateStatus),
     check: () => ipcRenderer.invoke(IPC.updateCheck),

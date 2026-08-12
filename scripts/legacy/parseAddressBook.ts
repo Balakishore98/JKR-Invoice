@@ -1,5 +1,5 @@
-import type { Grid } from './readSheet'
-import { cell, text } from './readSheet'
+import type { Grid } from '../../src/main/services/excel/readSheet'
+import { cell, text } from '../../src/main/services/excel/readSheet'
 
 const COMPANY_GSTIN = '33AGCPC0919L1ZR'
 const GSTIN_RE = /\b(\d{2}[A-Z]{5}\d{4}[A-Z]\d[A-Z\d]Z?[A-Z\d])\b/i

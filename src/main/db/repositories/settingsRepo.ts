@@ -39,6 +39,9 @@ interface SettingsRow {
   backup_folder: string | null
   auto_backup: number
   last_backup_at: string | null
+  excel_folder: string | null
+  excel_auto_import: number
+  last_excel_import_at: string | null
 }
 
 /** Images the user can upload in Settings, stored as BLOBs so they travel with backups. */
@@ -85,12 +88,19 @@ function toCompanySettings(row: SettingsRow): CompanySettings {
     hasUpiQrImage: !!row.upi_qr_image,
     backupFolder: row.backup_folder,
     autoBackup: !!row.auto_backup,
-    lastBackupAt: row.last_backup_at
+    lastBackupAt: row.last_backup_at,
+    excelFolder: row.excel_folder,
+    excelAutoImport: !!row.excel_auto_import,
+    lastExcelImportAt: row.last_excel_import_at
   }
 }
 
 export function setLastBackupAt(db: Database.Database, iso: string): void {
   db.prepare('UPDATE company_settings SET last_backup_at = ? WHERE id = 1').run(iso)
+}
+
+export function setLastExcelImportAt(db: Database.Database, iso: string): void {
+  db.prepare('UPDATE company_settings SET last_excel_import_at = ? WHERE id = 1').run(iso)
 }
 
 /** Returns the stored image as a data URI, or null when nothing is uploaded. */
@@ -145,7 +155,9 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   upiId: 'upi_id',
   showUpiOnInvoice: 'show_upi_on_invoice',
   backupFolder: 'backup_folder',
-  autoBackup: 'auto_backup'
+  autoBackup: 'auto_backup',
+  excelFolder: 'excel_folder',
+  excelAutoImport: 'excel_auto_import'
 }
 
 export function updateSettings(db: Database.Database, input: SettingsUpdateInput): CompanySettings {

@@ -169,9 +169,51 @@ If genuine simultaneous billing from several PCs is ever needed, that is a
 shared-server change (the Supabase schema in `supabase/` is the starting
 point), not a folder-sharing change.
 
+## Importing from Excel while the changeover lasts
+
+The app does not need Excel — but during the switchover the staff are still
+billing into the shared workbooks from several PCs, and without this the app
+would sit frozen at whatever it was seeded with while real billing carried on
+elsewhere.
+
+**Settings → Import from Excel** points at the shared Dropbox folder and pulls
+in any invoice the database does not already hold. It runs 8 seconds after
+launch and every 30 minutes, and there is a **Check Excel folder now** button
+that reports exactly what it added and what it declined.
+
+Rules it follows:
+
+- **It only ever adds.** An invoice already in the database is never re-read or
+  overwritten — those figures were filed with GST, and a sheet edited later
+  must not silently rewrite the filed record.
+- **Autosave snapshots and conflicted copies are ignored.** Trusting those
+  mid-edit files would have rewritten five correct dates in Dec 2022 / May 2024.
+- **Implausible numbers are refused.** A sheet claiming a number more than 100
+  above the latest invoice is treated as a typo, not a new bill. JKR's June 2026
+  register contains a fill-series accident running 6168 → 6469 → 6770 → 7071.
+- **The counter only moves forward**, never back over a number already issued.
+
+`npm run verify:excel` proves all of it against a throwaway copy of the real
+database and the real archive: it deletes a recent invoice and checks the scan
+brings back exactly that one with the right figures, edits an existing invoice
+and checks a rescan leaves it alone, and wipes a stretch of history to confirm
+the plausibility ceiling both blocks what is beyond it and admits what is
+inside it.
+
+The same code backs `npm run import:missing`, so the CLI and the in-app button
+cannot drift apart.
+
+> **While both systems are in use, raise new bills in one place only.** The
+> import is one-way: Excel → app. It cannot tell the Excel workbooks that the
+> app issued #6195, so if both are used the same number reaches two customers.
+> This already happened once with #6194.
+
+Turn the toggle off once everyone has stopped using Excel.
+
 ## Backup and restore
 
-Backups go to **Dropbox** automatically. On first launch the app finds the
+Backups go to **Google Drive** if Google Drive for desktop is installed,
+otherwise **Dropbox**. On first launch the app finds the
 Dropbox folder by reading Dropbox's own `info.json` — so it works under any
 Windows account, on any of the PCs — and writes to:
 

@@ -1,6 +1,6 @@
 /** Diagnostic: parse one legacy workbook and print what was extracted. */
-import { readWorkbook } from './readSheet'
-import { parseInvoiceSheet } from './parseInvoiceSheet'
+import { readWorkbook } from '../../src/main/services/excel/readSheet'
+import { parseInvoiceSheet } from '../../src/main/services/excel/parseInvoiceSheet'
 
 const file = process.argv[2]
 if (!file) {

@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS company_settings (
   backup_folder TEXT,
   auto_backup INTEGER NOT NULL DEFAULT 1,
   last_backup_at TEXT,
+  excel_folder TEXT,
+  excel_auto_import INTEGER NOT NULL DEFAULT 1,
+  last_excel_import_at TEXT,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

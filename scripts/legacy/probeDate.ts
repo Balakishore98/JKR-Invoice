@@ -1,5 +1,5 @@
 /** Diagnostic: dump the header area of a sheet so date formats can be inspected. */
-import { readWorkbook, cell } from './readSheet'
+import { readWorkbook, cell } from '../../src/main/services/excel/readSheet'
 
 const file = process.argv[2]!
 const sheetName = process.argv[3]

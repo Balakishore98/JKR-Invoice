@@ -15,8 +15,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { readWorkbook } from './legacy/readSheet'
-import { parseInvoiceSheet } from './legacy/parseInvoiceSheet'
+import { readWorkbook } from '../src/main/services/excel/readSheet'
+import { parseInvoiceSheet } from '../src/main/services/excel/parseInvoiceSheet'
 import { quit } from './quit'
 
 const fix = process.argv.includes('--fix')

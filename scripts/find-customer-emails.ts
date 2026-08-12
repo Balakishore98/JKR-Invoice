@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { readWorkbook, cell, text } from './legacy/readSheet'
+import { readWorkbook, cell, text } from '../src/main/services/excel/readSheet'
 import { quit } from './quit'
 
 const dryRun = process.argv.includes('--dry-run')
