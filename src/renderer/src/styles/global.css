@@ -350,6 +350,14 @@ body {
 .stat .sub {
   font-size: var(--text-sm);
   color: var(--ink-500);
+  /* Laid out as flex items with a gap rather than joined by a literal "·":
+     as a text node the separator stayed behind on the first line whenever the
+     comparison wrapped, leaving a dangling dot after "8 invoices". */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 2px;
 }
 
 .stat.hero .value {

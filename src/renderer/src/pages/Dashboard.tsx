@@ -59,17 +59,12 @@ export default function Dashboard(): JSX.Element {
           <span className="label">Revenue this month</span>
           <span className="value">Rs. {formatCurrencyShort(summary?.currentMonthRevenue)}</span>
           <span className="sub">
-            {summary?.currentMonthInvoiceCount ?? 0} invoices
+            <span>{summary?.currentMonthInvoiceCount ?? 0} invoices</span>
             {deltaPct !== null && (
-              <>
-                {' · '}
-                <span
-                  className={`delta ${deltaPct > 0 ? 'up' : deltaPct < 0 ? 'down' : 'flat'}`}
-                >
-                  <Icon name={deltaPct >= 0 ? 'up' : 'down'} size={13} />
-                  {Math.abs(deltaPct)}% vs same point last month
-                </span>
-              </>
+              <span className={`delta ${deltaPct > 0 ? 'up' : deltaPct < 0 ? 'down' : 'flat'}`}>
+                <Icon name={deltaPct >= 0 ? 'up' : 'down'} size={13} />
+                {Math.abs(deltaPct)}% vs same point last month
+              </span>
             )}
           </span>
         </div>
