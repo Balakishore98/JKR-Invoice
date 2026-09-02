@@ -1,8 +1,20 @@
 import type {
   BackupFile,
+  AgeingSummary,
   BackupStatus,
+  CostType,
   ExcelImportStatus,
+  Expense,
+  ExpenseInput,
   ImportResult,
+  OutstandingRow,
+  Payment,
+  PaymentInput,
+  ProfitLossReport,
+  Purchase,
+  PurchaseInput,
+  Vendor,
+  VendorInput,
   BrandImageKind,
   BrandImages,
   CompanySettings,
@@ -87,6 +99,31 @@ export interface SettingsUpdateInput {
   autoBackup?: boolean
   excelFolder?: string | null
   excelAutoImport?: boolean
+}
+
+export interface PurchaseFilters {
+  search?: string
+  vendorId?: number
+  fromDate?: string
+  toDate?: string
+  status?: string
+  costType?: CostType
+}
+
+export interface ExpenseFilters {
+  search?: string
+  category?: string
+  fromDate?: string
+  toDate?: string
+}
+
+export interface PaymentFilters {
+  direction?: 'in' | 'out'
+  partyType?: 'customer' | 'vendor'
+  partyId?: number
+  fromDate?: string
+  toDate?: string
+  search?: string
 }
 
 export interface QuotationFilters {
@@ -242,6 +279,60 @@ export interface JkrApi {
     /** Replaces the live database and relaunches the app. */
     restore(file: string): Promise<void>
     revealFolder(): Promise<void>
+  }
+  vendors: {
+    list(search?: string): Promise<Vendor[]>
+    get(id: number): Promise<Vendor | null>
+    create(input: VendorInput): Promise<Vendor>
+    update(id: number, input: VendorInput): Promise<Vendor>
+    /** Vendors are deactivated, never deleted - their bills must keep resolving. */
+    deactivate(id: number): Promise<void>
+  }
+  purchases: {
+    list(filters?: PurchaseFilters): Promise<Purchase[]>
+    get(id: number): Promise<Purchase | null>
+    create(input: PurchaseInput): Promise<Purchase>
+    update(id: number, input: PurchaseInput): Promise<Purchase>
+    remove(id: number): Promise<void>
+    categories(): Promise<string[]>
+  }
+  expenses: {
+    list(filters?: ExpenseFilters): Promise<Expense[]>
+    create(input: ExpenseInput): Promise<Expense>
+    update(id: number, input: ExpenseInput): Promise<Expense>
+    remove(id: number): Promise<void>
+    categories(): Promise<string[]>
+  }
+  payments: {
+    list(filters?: PaymentFilters): Promise<Payment[]>
+    get(id: number): Promise<Payment | null>
+    /** Refuses to allocate more than a document actually owes. */
+    create(input: PaymentInput): Promise<Payment>
+    remove(id: number): Promise<void>
+    openDocuments(partyType: 'customer' | 'vendor', partyId: number): Promise<OutstandingRow[]>
+  }
+  outstanding: {
+    receivable(): Promise<AgeingSummary>
+    payable(): Promise<AgeingSummary>
+  }
+  analysis: {
+    profitLoss(fromDate: string, toDate: string): Promise<ProfitLossReport>
+    revenueByCustomer(
+      fromDate: string,
+      toDate: string
+    ): Promise<
+      { customerId: number | null; customerName: string; invoiceCount: number; revenue: number; share: number }[]
+    >
+    spendByVendor(
+      fromDate: string,
+      toDate: string
+    ): Promise<
+      { vendorId: number | null; vendorName: string; billCount: number; spend: number; share: number }[]
+    >
+    cashflow(
+      fromDate: string,
+      toDate: string
+    ): Promise<{ month: string; received: number; paid: number; net: number }[]>
   }
   excelImport: {
     status(): Promise<ExcelImportStatus>

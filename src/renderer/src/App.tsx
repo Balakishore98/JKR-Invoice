@@ -12,6 +12,13 @@ import Quotations from './pages/Quotations'
 import QuotationEditor from './pages/QuotationEditor'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
+import Vendors from './pages/Vendors'
+import Purchases from './pages/Purchases'
+import PurchaseEditor from './pages/PurchaseEditor'
+import Expenses from './pages/Expenses'
+import Payments from './pages/Payments'
+import Outstanding from './pages/Outstanding'
+import ProfitLoss from './pages/ProfitLoss'
 
 interface NavLinkSpec {
   to: string
@@ -30,11 +37,22 @@ const NAV_GROUPS: { heading: string; links: NavLinkSpec[] }[] = [
     ]
   },
   {
+    heading: 'Money',
+    links: [
+      { to: '/outstanding', label: 'Outstanding', icon: 'outstanding' },
+      { to: '/payments', label: 'Payments', icon: 'payment' },
+      { to: '/purchases', label: 'Purchase Bills', icon: 'purchase' },
+      { to: '/expenses', label: 'Expenses', icon: 'expense' }
+    ]
+  },
+  {
     heading: 'Records',
     links: [
       { to: '/customers', label: 'Customers', icon: 'customers' },
+      { to: '/vendors', label: 'Vendors', icon: 'vendors' },
       { to: '/products', label: 'Products / HSN', icon: 'catalog' },
-      { to: '/reports', label: 'Reports', icon: 'reports' }
+      { to: '/reports', label: 'Reports', icon: 'reports' },
+      { to: '/profit-loss', label: 'Profit & Loss', icon: 'profit' }
     ]
   },
   {
@@ -101,6 +119,14 @@ export default function App(): JSX.Element {
             <Route path="/customers" element={<Customers />} />
             <Route path="/products" element={<Products />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/vendors" element={<Vendors />} />
+            <Route path="/purchases" element={<Purchases />} />
+            <Route path="/purchases/new" element={<PurchaseEditor />} />
+            <Route path="/purchases/:id" element={<PurchaseEditor />} />
+            <Route path="/expenses" element={<Expenses />} />
+            <Route path="/payments" element={<Payments />} />
+            <Route path="/outstanding" element={<Outstanding />} />
+            <Route path="/profit-loss" element={<ProfitLoss />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
         </main>

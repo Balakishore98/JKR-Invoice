@@ -79,6 +79,46 @@ const api: JkrApi = {
     setAuto: (enabled: boolean) => ipcRenderer.invoke(IPC.excelImportSetAuto, enabled),
     revealFolder: () => ipcRenderer.invoke(IPC.excelImportReveal)
   },
+  vendors: {
+    list: (search) => ipcRenderer.invoke(IPC.vendorsList, search),
+    get: (id) => ipcRenderer.invoke(IPC.vendorsGet, id),
+    create: (input) => ipcRenderer.invoke(IPC.vendorsCreate, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.vendorsUpdate, id, input),
+    deactivate: (id) => ipcRenderer.invoke(IPC.vendorsDeactivate, id)
+  },
+  purchases: {
+    list: (filters) => ipcRenderer.invoke(IPC.purchasesList, filters),
+    get: (id) => ipcRenderer.invoke(IPC.purchasesGet, id),
+    create: (input) => ipcRenderer.invoke(IPC.purchasesCreate, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.purchasesUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.purchasesDelete, id),
+    categories: () => ipcRenderer.invoke(IPC.purchasesCategories)
+  },
+  expenses: {
+    list: (filters) => ipcRenderer.invoke(IPC.expensesList, filters),
+    create: (input) => ipcRenderer.invoke(IPC.expensesCreate, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.expensesUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.expensesDelete, id),
+    categories: () => ipcRenderer.invoke(IPC.expensesCategories)
+  },
+  payments: {
+    list: (filters) => ipcRenderer.invoke(IPC.paymentsList, filters),
+    get: (id) => ipcRenderer.invoke(IPC.paymentsGet, id),
+    create: (input) => ipcRenderer.invoke(IPC.paymentsCreate, input),
+    remove: (id) => ipcRenderer.invoke(IPC.paymentsDelete, id),
+    openDocuments: (partyType, partyId) =>
+      ipcRenderer.invoke(IPC.paymentsOpenDocuments, partyType, partyId)
+  },
+  outstanding: {
+    receivable: () => ipcRenderer.invoke(IPC.outstandingReceivable),
+    payable: () => ipcRenderer.invoke(IPC.outstandingPayable)
+  },
+  analysis: {
+    profitLoss: (from, to) => ipcRenderer.invoke(IPC.reportProfitLoss, from, to),
+    revenueByCustomer: (from, to) => ipcRenderer.invoke(IPC.reportRevenueByCustomer, from, to),
+    spendByVendor: (from, to) => ipcRenderer.invoke(IPC.reportSpendByVendor, from, to),
+    cashflow: (from, to) => ipcRenderer.invoke(IPC.reportCashflow, from, to)
+  },
   updates: {
     status: () => ipcRenderer.invoke(IPC.updateStatus),
     check: () => ipcRenderer.invoke(IPC.updateCheck),

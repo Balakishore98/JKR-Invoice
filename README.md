@@ -20,6 +20,15 @@ cloud backup.
 - **PDF & Print** — clean A4 invoice layout, save as PDF or send to a printer.
 - **Email** — send invoices/quotations straight from `jkrchidambaram@gmail.com`
   with the PDF attached.
+- **Vendors & Purchase Bills** — what suppliers charge, priced through the same
+  GST engine as a sales invoice and split into materials versus running costs.
+- **Expenses** — wages, rent, power and the rest, by category.
+- **Payments** — receipts and payments allocated across the documents they
+  settle, including part payments and TDS deductions.
+- **Outstanding** — receivable and payable, aged 0-30 / 31-60 / 61-90 / 90+.
+- **Profit & Loss** — revenue, cost of materials, gross profit, expenses and net
+  profit, with a monthly trend, revenue by customer, spend by vendor and
+  cashflow.
 - **Cloud backup** — optional Supabase mirror that syncs whenever a connection
   is available; the app never blocks on it.
 
@@ -209,6 +218,58 @@ cannot drift apart.
 > This already happened once with #6194.
 
 Turn the toggle off once everyone has stopped using Excel.
+
+## The money side: vendors, bills, payments and profit
+
+The sales half of the book was only ever half the picture. These modules
+supply the other half, and with it a profit and loss that means something.
+
+- **Vendors** — who JKR buys from, with GSTIN (which decides IGST vs CGST+SGST
+  on their bills) and payment terms. Deactivated, never deleted: their bills
+  have to keep resolving.
+- **Purchase Bills** — a supplier's bill entered as they issued it, priced
+  through the *same* `taxCalc` engine as a sales invoice, so both sides of the
+  GST split are computed one way. Each bill is either **materials** (a direct
+  cost of the goods) or **a running cost**, which is what separates gross
+  profit from net. A unique index on (vendor, bill number) stops the same bill
+  being entered twice and doubling the cost side.
+- **Expenses** — costs with no supplier bill: wages, rent, power, bank charges.
+- **Payments** — money in and out, recorded once and then *allocated* across
+  the documents it settles. One cheque routinely clears three invoices and part
+  of a fourth, and a customer just as often pays half of one; a "paid" flag on
+  the document cannot express either. Over-allocation is refused rather than
+  clamped, TDS and bank charges are recorded as a deduction that still counts
+  towards settling the bill, and deleting a payment reopens whatever it closed.
+- **Outstanding** — receivable and payable, aged 0-30 / 31-60 / 61-90 / 90+,
+  by party or by document. The ageing tiles are the filter.
+- **Profit & Loss** — revenue, cost of materials, gross profit, operating
+  expenses, net profit, with each cost line broken out by category and a
+  month-by-month trend. Plus revenue by customer, spend by vendor, and cash in
+  versus out.
+
+### Two rules the P&L follows
+
+**GST is never income or expense.** It is collected for the government on a
+sale and reclaimed on a purchase, so every figure in the statement is a taxable
+value. GST appears separately at the bottom as a net payable, because it
+matters to cash even though it is not profit.
+
+**Documents already marked paid are not outstanding.** The imported history
+carries eight years of invoices marked paid with no payment rows behind them —
+that money was collected long before this software existed. Deriving their
+balance from allocations alone reported the whole history as owed, about
+1.87 crore of imaginary debt.
+
+Costs are counted when the bill is dated, not when the material is consumed:
+there is no stock valuation, so a month with a large material purchase looks
+leaner than it was. Where a period has revenue but no costs recorded at all,
+the report says so rather than showing a fictional 100% margin.
+
+`npm run verify:ledger` proves the arithmetic against a throwaway copy of the
+real database: the GST split matches the sales engine, a part payment leaves
+the right balance, over-allocation is refused, deleting a payment reopens the
+bill, cancelled invoices drop out of receivables, ageing buckets sum to the
+total, and GST stays out of profit.
 
 ## Backup and restore
 

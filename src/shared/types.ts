@@ -91,6 +91,237 @@ export interface ExcelImportStatus {
   lastImportAt: string | null
 }
 
+
+// ---------------------------------------------------------------------------
+// Purchase side and money movement
+// ---------------------------------------------------------------------------
+
+export interface Vendor {
+  id: number
+  name: string
+  gstin: string | null
+  addressLine1: string | null
+  addressLine2: string | null
+  city: string | null
+  state: string | null
+  stateCode: string | null
+  pincode: string | null
+  phone: string | null
+  email: string | null
+  contactPerson: string | null
+  category: string | null
+  paymentTermsDays: number
+  openingBalance: number
+  notes: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type VendorInput = Omit<Vendor, 'id' | 'createdAt' | 'updatedAt' | 'isActive'> & {
+  isActive?: boolean
+}
+
+/** Whether a bill is stock/materials or a running cost. Drives the P&L split. */
+export type CostType = 'goods' | 'expense'
+
+export interface Purchase {
+  id: number
+  billNo: string
+  billDate: string
+  receivedDate: string | null
+  dueDate: string | null
+  vendorId: number | null
+  vendorName: string
+  vendorGstin: string | null
+  vendorStateCode: string | null
+  subtotal: number
+  discountAmount: number
+  taxableValue: number
+  cgstRate: number
+  cgstAmount: number
+  sgstRate: number
+  sgstAmount: number
+  igstRate: number
+  igstAmount: number
+  freightCharges: number
+  roundOff: number
+  netTotal: number
+  itcEligible: boolean
+  costType: CostType
+  category: string | null
+  status: DocStatus
+  source: string
+  notes: string | null
+  items: LineItem[]
+  /** Filled by the repository: how much of this bill has been paid. */
+  paidAmount?: number
+  balanceAmount?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PurchaseInput {
+  billNo: string
+  billDate: string
+  receivedDate?: string | null
+  dueDate?: string | null
+  vendorId: number | null
+  vendorName: string
+  vendorGstin?: string | null
+  vendorStateCode?: string | null
+  discountAmount?: number
+  freightCharges?: number
+  gstRate?: number
+  itcEligible?: boolean
+  costType?: CostType
+  category?: string | null
+  notes?: string | null
+  items: Omit<LineItem, 'id'>[]
+}
+
+export interface Expense {
+  id: number
+  expenseDate: string
+  category: string
+  description: string | null
+  vendorId: number | null
+  vendorName: string | null
+  amount: number
+  gstAmount: number
+  itcEligible: boolean
+  paymentMode: string | null
+  reference: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>
+
+export type PaymentDirection = 'in' | 'out'
+export type PartyType = 'customer' | 'vendor'
+export type PaymentMode = 'bank' | 'cash' | 'cheque' | 'upi' | 'neft' | 'rtgs' | 'other'
+
+export interface PaymentAllocation {
+  id?: number
+  documentType: 'invoice' | 'purchase'
+  documentId: number
+  amount: number
+  /** Filled on read so the UI can label an allocation without a second query. */
+  documentNo?: string
+  documentDate?: string
+  documentTotal?: number
+}
+
+export interface Payment {
+  id: number
+  direction: PaymentDirection
+  paymentDate: string
+  partyType: PartyType
+  partyId: number | null
+  partyName: string
+  amount: number
+  mode: PaymentMode
+  reference: string | null
+  deductionAmount: number
+  deductionReason: string | null
+  notes: string | null
+  allocations: PaymentAllocation[]
+  /** Amount not yet applied to any document. */
+  unallocated?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentInput {
+  direction: PaymentDirection
+  paymentDate: string
+  partyType: PartyType
+  partyId: number | null
+  partyName: string
+  amount: number
+  mode?: PaymentMode
+  reference?: string | null
+  deductionAmount?: number
+  deductionReason?: string | null
+  notes?: string | null
+  allocations: { documentType: 'invoice' | 'purchase'; documentId: number; amount: number }[]
+}
+
+/** One unpaid or part-paid document, with how overdue it is. */
+export interface OutstandingRow {
+  documentType: 'invoice' | 'purchase'
+  documentId: number
+  documentNo: string
+  documentDate: string
+  dueDate: string | null
+  partyId: number | null
+  partyName: string
+  total: number
+  paid: number
+  balance: number
+  daysOverdue: number
+  bucket: '0-30' | '31-60' | '61-90' | '90+'
+}
+
+export interface AgeingSummary {
+  rows: OutstandingRow[]
+  totals: {
+    current: number
+    d31to60: number
+    d61to90: number
+    over90: number
+    total: number
+  }
+  byParty: {
+    partyId: number | null
+    partyName: string
+    current: number
+    d31to60: number
+    d61to90: number
+    over90: number
+    total: number
+  }[]
+}
+
+/** A single line of the profit and loss statement. */
+export interface ProfitLossLine {
+  label: string
+  amount: number
+  /** Share of revenue, so a period can be compared with any other. */
+  percentOfRevenue: number
+  detail?: { label: string; amount: number }[]
+}
+
+export interface ProfitLossReport {
+  fromDate: string
+  toDate: string
+  revenue: number
+  salesCount: number
+  costOfGoods: number
+  grossProfit: number
+  grossMarginPct: number
+  operatingExpenses: number
+  netProfit: number
+  netMarginPct: number
+  lines: ProfitLossLine[]
+  /** Month-by-month, for the trend chart. */
+  monthly: {
+    month: string
+    revenue: number
+    costOfGoods: number
+    expenses: number
+    netProfit: number
+  }[]
+  /** GST collected vs GST paid, which is not profit but sits beside it. */
+  gstOnSales: number
+  gstOnPurchases: number
+  gstNetPayable: number
+  /** True when no purchase or expense data exists for the period. */
+  costsIncomplete: boolean
+}
+
 /** Images the user uploads in Settings and that appear on printed documents. */
 export type BrandImageKind = 'logo' | 'signature' | 'upiQr'
 
@@ -149,6 +380,10 @@ export type DocStatus =
   | 'rejected'
   | 'converted'
   | 'issued'
+  // Purchase bills start unpaid; either side becomes partial once some money
+  // has been allocated to it but not enough to settle it.
+  | 'unpaid'
+  | 'partial'
   | 'paid'
   | 'overdue'
   | 'cancelled'

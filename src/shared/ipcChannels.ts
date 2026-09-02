@@ -62,6 +62,39 @@ export const IPC = {
   excelImportSetAuto: 'excelImport:setAuto',
   excelImportReveal: 'excelImport:reveal',
 
+  vendorsList: 'vendors:list',
+  vendorsGet: 'vendors:get',
+  vendorsCreate: 'vendors:create',
+  vendorsUpdate: 'vendors:update',
+  vendorsDeactivate: 'vendors:deactivate',
+
+  purchasesList: 'purchases:list',
+  purchasesGet: 'purchases:get',
+  purchasesCreate: 'purchases:create',
+  purchasesUpdate: 'purchases:update',
+  purchasesDelete: 'purchases:delete',
+  purchasesCategories: 'purchases:categories',
+
+  expensesList: 'expenses:list',
+  expensesCreate: 'expenses:create',
+  expensesUpdate: 'expenses:update',
+  expensesDelete: 'expenses:delete',
+  expensesCategories: 'expenses:categories',
+
+  paymentsList: 'payments:list',
+  paymentsGet: 'payments:get',
+  paymentsCreate: 'payments:create',
+  paymentsDelete: 'payments:delete',
+  paymentsOpenDocuments: 'payments:openDocuments',
+
+  outstandingReceivable: 'outstanding:receivable',
+  outstandingPayable: 'outstanding:payable',
+
+  reportProfitLoss: 'report:profitLoss',
+  reportRevenueByCustomer: 'report:revenueByCustomer',
+  reportSpendByVendor: 'report:spendByVendor',
+  reportCashflow: 'report:cashflow',
+
   updateStatus: 'update:getStatus',
   updateCheck: 'update:check',
   updateDownload: 'update:download',

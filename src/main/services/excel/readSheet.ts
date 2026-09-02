@@ -32,12 +32,23 @@ export function asDate(value: string | number | Date | null): string | null {
     return value.toISOString().slice(0, 10)
   }
   if (typeof value === 'string') {
-    // Their sheets also carry hand-typed "06 . 08 . 2026" style dates.
+    // An already-ISO date must be recognised FIRST. The day-first pattern below
+    // happily matches inside one and reads it backwards: "2020-07-10" gives
+    // day 20, month 07, year 10, i.e. 2010-07-20. That is silent and wrong,
+    // and only obvious when the year lands somewhere impossible.
+    const iso = value.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)
+    if (iso) {
+      const [, y, m, d] = iso
+      return `${y}-${m!.padStart(2, '0')}-${d!.padStart(2, '0')}`
+    }
+
+    // Their sheets also carry hand-typed "06 . 08 . 2026" style dates, which
+    // are day-first.
     const match = value.match(/(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{2,4})/)
     if (match) {
       const [, d, m, y] = match
-      const year = y.length === 2 ? `20${y}` : y
-      return `${year}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+      const year = y!.length === 2 ? `20${y}` : y
+      return `${year}-${m!.padStart(2, '0')}-${d!.padStart(2, '0')}`
     }
   }
   return null

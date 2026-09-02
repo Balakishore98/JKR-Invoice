@@ -10,6 +10,12 @@ export type IconName =
   | 'customers'
   | 'catalog'
   | 'reports'
+  | 'vendors'
+  | 'purchase'
+  | 'expense'
+  | 'payment'
+  | 'outstanding'
+  | 'profit'
   | 'settings'
   | 'search'
   | 'more'
@@ -55,6 +61,45 @@ const PATHS: Record<IconName, JSX.Element> = {
       <circle cx="9" cy="7" r="3.2" />
       <path d="M22 20v-1.5a4 4 0 0 0-3-3.85" />
       <path d="M16.5 4.2a3.2 3.2 0 0 1 0 5.9" />
+    </>
+  ),
+  vendors: (
+    <>
+      <path d="M3 21V8l9-5 9 5v13" />
+      <path d="M9 21v-6h6v6" />
+      <path d="M3 12h18" />
+    </>
+  ),
+  purchase: (
+    <>
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <path d="M3 6h18" />
+      <path d="M16 10a4 4 0 0 1-8 0" />
+    </>
+  ),
+  expense: (
+    <>
+      <path d="M12 2v20" />
+      <path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.8 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.2" />
+    </>
+  ),
+  payment: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+      <path d="M6 15h4" />
+    </>
+  ),
+  outstanding: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  profit: (
+    <>
+      <path d="M3 17l6-6 4 4 7-7" />
+      <path d="M14 8h6v6" />
     </>
   ),
   catalog: (

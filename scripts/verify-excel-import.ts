@@ -54,9 +54,15 @@ async function main(): Promise<void> {
 
   // 3. Delete a recent invoice and confirm the scan brings back exactly it,
   //    with the figures the sheet carries.
+  // Must be an invoice that genuinely exists in the archive. Picking the
+  // highest number outright breaks as soon as one is raised in the app: #6197
+  // was created here, not in Excel, so no scan could ever bring it back.
   const target = db
     .prepare(
-      'SELECT invoice_no n, customer_name c, net_total v, invoice_date d FROM invoices ORDER BY invoice_no DESC LIMIT 1'
+      `SELECT invoice_no n, customer_name c, net_total v, invoice_date d
+       FROM invoices
+       WHERE source IN ('excel_import', 'legacy_import')
+       ORDER BY invoice_no DESC LIMIT 1`
     )
     .get() as { n: number; c: string; v: number; d: string }
   const targetId = db.prepare('SELECT id FROM invoices WHERE invoice_no = ?').get(target.n) as {
